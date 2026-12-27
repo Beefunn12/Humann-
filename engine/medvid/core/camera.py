@@ -36,3 +36,16 @@ def apply_camera(img: np.ndarray, out_size, u: float, cam, depth=None) -> np.nda
     h, w = img.shape[:2]
     mx, my = camera_maps(h, w, out_size, u, cam, depth)
     return cv2.remap(img, mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+
+
+def project_point(pt_norm, plate_hw, out_size, u: float, cam):
+    """Plate-normalised point -> output-normalised point under the camera (parallax ignored), so labels
+    stay pinned to what they point at while the camera moves."""
+    h, w = plate_hw
+    ow, oh = out_size
+    z = zoom_at(u, cam.amount_pct, cam.move)
+    base = min(w / ow, h / oh) / z
+    cx, cy = w / 2 + cam.pan[0] * (u - 0.5) * w, h / 2 + cam.pan[1] * (u - 0.5) * h
+    x = (pt_norm[0] * w - cx) / base + ow / 2
+    y = (pt_norm[1] * h - cy) / base + oh / 2
+    return x / ow, y / oh

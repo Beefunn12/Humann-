@@ -3,19 +3,20 @@ from __future__ import annotations
 import json, os, subprocess, time
 import numpy as np
 from . import registry
-from .core.camera import apply_camera
+from .core.camera import apply_camera, project_point
 from .core.grade import pbr_neutral, grain, saturate, bloom
 from .core.plate import linear_to_srgb
 from .core.labels import draw_label, spotlight
 
 
-def finish(lin: np.ndarray, shot, look: dict, t: float, frame_idx: int, seed: int) -> np.ndarray:
+def finish(lin: np.ndarray, shot, look: dict, t: float, frame_idx: int, seed: int, cam_ctx=None) -> np.ndarray:
     lin = saturate(lin, float(look.get("saturation", 1.12)))
     lin = bloom(lin, float(look.get("bloom", 0.04)))
     out = linear_to_srgb(pbr_neutral(lin * float(look.get("exposure", 1.0))))
     for ov in shot.overlays:
         if ov.type == "label":
-            out = draw_label(out, ov.text, ov.target, ov.anchor, (t - ov.at) / 1.2)
+            tgt = project_point(ov.target, *cam_ctx) if cam_ctx else ov.target  # pinned to the plate
+            out = draw_label(out, ov.text, tgt, ov.anchor, (t - ov.at) / 1.2)
         elif ov.type == "spotlight" and t >= ov.at:
             out = spotlight(out, ov.target, ov.radius, min((t - ov.at) / 0.6, 1.0))
     g = float(look.get("grain_sigma", 2.0))
@@ -45,9 +46,11 @@ def render_shot(video, shot_id: str, out_path: str, f0: int = 0, f1: int | None 
     for i in range(f0, f1):
         t = i / fps
         lin = plugin.frame(t)
+        ctx = None
         if plugin.camera_after:
+            ctx = (lin.shape[:2], size, i / max(n - 1, 1), shot.camera)
             lin = apply_camera(lin, size, i / max(n - 1, 1), shot.camera, depth)
-        rgb = finish(lin, shot, look, t, i, plugin.seed)
+        rgb = finish(lin, shot, look, t, i, plugin.seed, ctx)
         w.stdin.write((rgb * 255 + 0.5).astype(np.uint8).tobytes())
     w.stdin.close()
     if w.wait() != 0:
@@ -66,6 +69,8 @@ def render_still(video, shot_id: str, t: float, base_dir: str = ".", scale: floa
     plugin = registry.get(shot.type)(shot, size, video.target.fps, base_dir)
     n = int(round(shot.duration_s * video.target.fps))
     lin = plugin.frame(t)
+    ctx, u = None, t * video.target.fps / max(n - 1, 1)
     if plugin.camera_after:
-        lin = apply_camera(lin, size, t * video.target.fps / max(n - 1, 1), shot.camera, plugin.depth())
-    return finish(lin, shot, {**video.look, **shot.grade}, t, int(t * video.target.fps), plugin.seed)
+        ctx = (lin.shape[:2], size, u, shot.camera)
+        lin = apply_camera(lin, size, u, shot.camera, plugin.depth())
+    return finish(lin, shot, {**video.look, **shot.grade}, t, int(t * video.target.fps), plugin.seed, ctx)

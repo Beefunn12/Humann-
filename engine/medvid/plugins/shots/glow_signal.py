@@ -16,6 +16,8 @@ class GlowSignal(PlatePush):
         color: tuple[float, float, float] = (0.4, 0.8, 1.6)   # linear, may exceed 1 (bloom)
         radius_frac: float = 0.03
         trail: float = 0.25                                    # trail length as fraction of the path
+        jump_nodes: list[float] = []                           # if set, the pulse hops between these u values
+        hop_fraction: float = 0.25                             # share of each hop spent travelling
 
     def setup(self):
         super().setup()
@@ -25,6 +27,13 @@ class GlowSignal(PlatePush):
 
     def frame(self, t):
         pr = self.driver("progress", t, (t / max(self.shot.duration_s, 1e-3)))
+        if self.p.jump_nodes:  # saltatory: dwell at a node, then a fast hop to the next
+            nodes = sorted(self.p.jump_nodes)
+            k = min(int(pr * len(nodes)), len(nodes) - 1)
+            f = pr * len(nodes) - k
+            a, b = nodes[k], nodes[min(k + 1, len(nodes) - 1)]
+            hop = np.clip((f - (1 - self.p.hop_fraction)) / self.p.hop_fraction, 0, 1)
+            pr = a + (b - a) * hop
         h, w = self.plate.shape[:2]
         g = np.zeros(self.xx.shape, np.float32)
         r = self.p.radius_frac * h
