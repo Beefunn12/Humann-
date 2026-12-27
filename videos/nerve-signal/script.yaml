@@ -1,0 +1,14 @@
+schema: medvid.script/1
+title_working: "Why can you pull your hand off a hot stove before it hurts?"
+sentences:
+  - {id: s01, section: hook, claims: [C05], text: "A signal just raced from your fingertip to your spine faster than a race car.", pause_after_s: 1.0}
+  - {id: s02, section: name, claims: [], new_term: neuron, text: "It travelled along a neuron, a living wire made of a single long cell.", pause_after_s: 1.0}
+  - {id: s03, section: normal, claims: [C01], text: "At rest, the inside of that wire sits about seventy millivolts negative.", pause_after_s: 1.0}
+  - {id: s04, section: normal, claims: [], text: "Like a tiny battery, charged and waiting.", pause_after_s: 1.0}
+  - {id: s05, section: steps, claims: [C02], new_term: sodium channel, text: "Then gates called sodium channels snap open, and sodium floods inside.", pause_after_s: 1.0}
+  - {id: s06, section: steps, claims: [C02, C06], text: "In under a millisecond, the inside flips positive.", pause_after_s: 1.0}
+  - {id: s07, section: steps, claims: [C03], text: "But potassium gates open next and pull your nerve back to rest.", pause_after_s: 1.0}
+  - {id: s08, section: clever, claims: [C04], new_term: myelin, text: "The clever part is myelin, a fatty sleeve wrapped around the wire.", pause_after_s: 1.0}
+  - {id: s09, section: clever, claims: [C04], text: "The signal skips from gap to gap, like stones across a pond.", pause_after_s: 1.0}
+  - {id: s10, section: outcome, claims: [C05], text: "That jump lets it reach about one hundred and twenty metres per second.", pause_after_s: 1.0}
+  - {id: s11, section: closer, claims: [], text: "So your hand moves before you even feel the heat.", pause_after_s: 1.2}

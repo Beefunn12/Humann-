@@ -1,0 +1,350 @@
+schema: medvid.video/1
+slug: nerve-signal
+title: Why can you pull your hand off a hot stove before it hurts?
+topic_area: body
+target:
+  fps: 30
+  res:
+  - 1920
+  - 1080
+look:
+  saturation: 1.08
+  bloom: 0.05
+  grain_sigma: 2.0
+shots:
+- id: sh01
+  type: glow_signal
+  assets:
+    plate: assets/plate_hand_nerves.jpg
+  params:
+    sentence: s01
+    path:
+    - - 0.95
+      - 0.56
+    - - 0.75
+      - 0.5
+    - - 0.53
+      - 0.47
+    - - 0.25
+      - 0.5
+    - - -0.05
+      - 0.5
+    color:
+    - 1.6
+    - 1.2
+    - 0.5
+    radius_frac: 0.018
+  drivers:
+    progress:
+      curve: linear
+      start: 0
+      end: 1
+      t0: 0.3
+      t1: 3.3
+  camera:
+    move: push_in
+    amount_pct: 8
+  duration_s: 5.821
+- id: sh02
+  type: plate_push
+  assets:
+    plate: assets/plate_axon_side.jpg
+  params:
+    sentence: s02
+  camera:
+    move: push_in
+    amount_pct: 10
+    pan:
+    - 0.04
+    - 0
+  overlays:
+  - type: label
+    text: Neuron
+    target:
+    - 0.45
+    - 0.5
+    anchor:
+    - 0.58
+    - 0.25
+    at: 0.6
+  duration_s: 5.736
+- id: sh03
+  type: plate_push
+  assets:
+    plate: assets/plate_membrane_ions.jpg
+  params:
+    sentence: s03
+  camera:
+    move: push_in
+    amount_pct: 10
+  overlays:
+  - type: label
+    text: -70 mV inside
+    target:
+    - 0.45
+    - 0.62
+    anchor:
+    - 0.55
+    - 0.3
+    at: 1.2
+  duration_s: 5.992
+- id: sh04
+  type: particle_field
+  assets:
+    plate: assets/plate_membrane_ions.jpg
+  params:
+    sentence: s04
+    kind: sphere
+    color:
+    - 0.9
+    - 0.55
+    - 0.15
+    count: 18
+    size_frac:
+    - 0.01
+    - 0.04
+    velocity:
+    - 0.01
+    - -0.005
+    background_blur: 0
+  camera:
+    move: push_in
+    amount_pct: 6
+  duration_s: 3.944
+- id: sh05
+  type: particle_field
+  assets:
+    plate: assets/plate_membrane_ions.jpg
+  params:
+    sentence: s05
+    kind: sphere
+    color:
+    - 0.95
+    - 0.6
+    - 0.15
+    count: 30
+    size_frac:
+    - 0.012
+    - 0.045
+    velocity:
+    - 0.0
+    - 0.03
+    background_blur: 0
+  drivers:
+    speed:
+      curve: smoothstep
+      start: 0.3
+      end: 3.0
+      t0: 0.8
+      t1: 2.2
+  camera:
+    move: push_in
+    amount_pct: 12
+  overlays:
+  - type: label
+    text: Sodium channel
+    target:
+    - 0.51
+    - 0.52
+    anchor:
+    - 0.62
+    - 0.22
+    at: 0.9
+  duration_s: 6.034
+- id: sh06
+  type: card
+  assets:
+    plate: assets/plate_membrane_ions.jpg
+  params:
+    sentence: s06
+    title: +40 mV
+    subtitle: in under a millisecond
+    type_cps: 16
+  camera:
+    move: push_in
+    amount_pct: 4
+  duration_s: 4.563
+- id: sh07
+  type: particle_field
+  assets:
+    plate: assets/plate_membrane_ions.jpg
+  params:
+    sentence: s07
+    kind: sphere
+    color:
+    - 0.2
+    - 0.7
+    - 0.95
+    count: 30
+    size_frac:
+    - 0.012
+    - 0.045
+    velocity:
+    - 0.0
+    - -0.03
+    background_blur: 0
+  camera:
+    move: pull_out
+    amount_pct: 10
+  overlays:
+  - type: label
+    text: Potassium
+    target:
+    - 0.4
+    - 0.4
+    anchor:
+    - 0.25
+    - 0.2
+    at: 1.0
+  duration_s: 5.203
+- id: sh08
+  type: plate_push
+  assets:
+    plate: assets/plate_axon_side.jpg
+  params:
+    sentence: s08
+  camera:
+    move: push_in
+    amount_pct: 14
+  overlays:
+  - type: label
+    text: Myelin
+    target:
+    - 0.37
+    - 0.5
+    anchor:
+    - 0.3
+    - 0.2
+    at: 1.4
+  duration_s: 5.352
+- id: sh09
+  type: glow_signal
+  assets:
+    plate: assets/plate_axon_side.jpg
+  params:
+    sentence: s09
+    path:
+    - - -0.02
+      - 0.5
+    - - 1.02
+      - 0.5
+    color:
+    - 0.5
+    - 1.0
+    - 1.8
+    radius_frac: 0.04
+    trail: 0.12
+  drivers:
+    progress:
+      curve: linear
+      start: 0
+      end: 1
+      t0: 0.2
+      t1: 3.6
+  camera:
+    move: push_in
+    amount_pct: 6
+  overlays:
+  - type: label
+    text: Node of Ranvier
+    target:
+    - 0.47
+    - 0.5
+    anchor:
+    - 0.55
+    - 0.78
+    at: 1.6
+  duration_s: 5.309
+- id: sh10
+  type: card
+  assets:
+    plate: assets/plate_axon_side.jpg
+  params:
+    sentence: s10
+    title: 120 m/s
+    subtitle: about, in the fastest nerves
+    type_cps: 16
+  camera:
+    move: push_in
+    amount_pct: 4
+  duration_s: 5.437
+- id: sh11
+  type: glow_signal
+  assets:
+    plate: assets/plate_hand_nerves.jpg
+  params:
+    sentence: s11
+    path:
+    - - -0.05
+      - 0.5
+    - - 0.25
+      - 0.5
+    - - 0.53
+      - 0.47
+    - - 0.75
+      - 0.5
+    - - 0.95
+      - 0.56
+    color:
+    - 1.6
+    - 1.2
+    - 0.5
+    radius_frac: 0.018
+  drivers:
+    progress:
+      curve: linear
+      start: 0
+      end: 1
+      t0: 0.2
+      t1: 2.4
+  camera:
+    move: pull_out
+    amount_pct: 8
+  duration_s: 4.714
+audio:
+  voice: am_michael
+  speed: 0.95
+  vo:
+  - id: s01
+    text: A signal just raced from your fingertip to your spine faster than a race car.
+    pause_after_s: 1.0
+  - id: s02
+    text: It travelled along a neuron, a living wire made of a single long cell.
+    pause_after_s: 1.0
+  - id: s03
+    text: At rest, the inside of that wire sits about seventy millivolts negative.
+    pause_after_s: 1.0
+  - id: s04
+    text: Like a tiny battery, charged and waiting.
+    pause_after_s: 1.0
+  - id: s05
+    text: Then gates called sodium channels snap open, and sodium floods inside.
+    pause_after_s: 1.0
+  - id: s06
+    text: In under a millisecond, the inside flips positive.
+    pause_after_s: 1.0
+  - id: s07
+    text: But potassium gates open next and pull your nerve back to rest.
+    pause_after_s: 1.0
+  - id: s08
+    text: The clever part is myelin, a fatty sleeve wrapped around the wire.
+    pause_after_s: 1.0
+  - id: s09
+    text: The signal skips from gap to gap, like stones across a pond.
+    pause_after_s: 1.0
+  - id: s10
+    text: That jump lets it reach about one hundred and twenty metres per second.
+    pause_after_s: 1.0
+  - id: s11
+    text: So your hand moves before you even feel the heat.
+    pause_after_s: 1.2
+  sfx:
+  - kind: bubble
+    t: 22.49
+    gain_db: -18
+  - kind: wet_pulse
+    t: 27.83
+    gain_db: -14
+  - kind: click
+    t: 43.15
+    gain_db: -16

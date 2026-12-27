@@ -1,0 +1,57 @@
+schema: medvid.lock/1
+rows:
+- sentence: s01
+  shot: sh01
+  cut_in_s: 0.0
+  on_screen:
+  - glow_signal
+- sentence: s02
+  shot: sh02
+  cut_in_s: 5.82
+  on_screen:
+  - Neuron
+- sentence: s03
+  shot: sh03
+  cut_in_s: 11.56
+  on_screen:
+  - -70 mV inside
+- sentence: s04
+  shot: sh04
+  cut_in_s: 17.55
+  on_screen:
+  - particle_field
+- sentence: s05
+  shot: sh05
+  cut_in_s: 21.49
+  on_screen:
+  - Sodium channel
+- sentence: s06
+  shot: sh06
+  cut_in_s: 27.53
+  on_screen:
+  - card
+- sentence: s07
+  shot: sh07
+  cut_in_s: 32.09
+  on_screen:
+  - Potassium
+- sentence: s08
+  shot: sh08
+  cut_in_s: 37.29
+  on_screen:
+  - Myelin
+- sentence: s09
+  shot: sh09
+  cut_in_s: 42.65
+  on_screen:
+  - Node of Ranvier
+- sentence: s10
+  shot: sh10
+  cut_in_s: 47.95
+  on_screen:
+  - card
+- sentence: s11
+  shot: sh11
+  cut_in_s: 53.39
+  on_screen:
+  - glow_signal

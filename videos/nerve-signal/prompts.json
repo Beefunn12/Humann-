@@ -1,0 +1,20 @@
+{
+ "P_axon_side": {
+  "file": "assets/plate_axon_side.jpg",
+  "tool": "generate_image",
+  "realism_gate": "conditional: myelin reads glossy/porcelain, animatic only, regenerate for final",
+  "prompt": "Photoreal medical macro render, 16:9 wide: a single myelinated nerve axon running horizontally across the whole frame from left edge to right edge, continuous off both edges, glossy pale-cream myelin sheath segments separated by narrow exposed gaps (nodes of Ranvier) with a wet, slightly translucent pinkish membrane, surrounded by soft out-of-focus connective tissue in deep teal and warm magenta, shallow depth of field, cinematic studio lighting with a soft key from upper left and a gentle rim light, saturated but natural colours, high detail like a high-end 3D medical visualisation (Octane, subsurface scattering). No text, no labels, no arrows, no watermark, no cartoon, no clay, no toy look."
+ },
+ "P_membrane_ions": {
+  "file": "assets/plate_membrane_ions.jpg",
+  "tool": "generate_image",
+  "realism_gate": "passed (agent view 2026-12-28; user review pending)",
+  "prompt": "Photoreal microscopic close-up, 16:9 wide: the surface of a nerve cell membrane seen at an oblique angle, a smooth wet glistening phospholipid surface with embedded protein channel pores (small rounded openings) receding into soft focus, tiny glowing translucent spheres (ions) floating in the fluid above it at different depths, some sharp and some blurred bokeh, deep blue-teal fluid with warm amber highlights, shallow depth of field, cinematic medical 3D visualisation look with subsurface scattering. No text, no labels, no watermark, no cartoon, no clay, no plastic toy look."
+ },
+ "P_hand_nerves": {
+  "file": "assets/plate_hand_nerves.jpg",
+  "tool": "generate_image",
+  "realism_gate": "passed (agent view 2026-12-28; user review pending)",
+  "prompt": "Photoreal medical visualisation, 16:9 wide: a human hand and forearm seen from the side in a dark studio, skin rendered semi-translucent so the glowing network of nerves inside is visible running from the fingertips along the forearm towards the left edge of frame, nerves as fine luminous pale-gold fibres, muscles faintly visible as soft red shapes beneath the skin, dark blue background with soft gradient, cinematic rim lighting, saturated, high detail, like a premium 3D anatomy render. No text, no labels, no watermark, no cartoon, no clay look, no extra fingers."
+ }
+}
