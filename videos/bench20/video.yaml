@@ -1,0 +1,94 @@
+schema: medvid.video/1
+slug: bench20
+title: 20-shard benchmark (procedural test plates)
+topic_area: test
+target:
+  fps: 30
+  res:
+  - 1920
+  - 1080
+shots:
+- id: b00
+  type: plate_push
+  duration_s: 3.0
+- id: b01
+  type: particle_field
+  duration_s: 3.0
+- id: b02
+  type: tube_flow
+  duration_s: 3.0
+- id: b03
+  type: glow_signal
+  duration_s: 3.0
+- id: b04
+  type: cutaway_reveal
+  duration_s: 3.0
+  drivers:
+    reveal:
+      start: 0
+      end: 0.8
+      t0: 0
+      t1: 3
+- id: b05
+  type: plate_push
+  duration_s: 3.0
+- id: b06
+  type: particle_field
+  duration_s: 3.0
+- id: b07
+  type: tube_flow
+  duration_s: 3.0
+- id: b08
+  type: glow_signal
+  duration_s: 3.0
+- id: b09
+  type: cutaway_reveal
+  duration_s: 3.0
+  drivers:
+    reveal:
+      start: 0
+      end: 0.8
+      t0: 0
+      t1: 3
+- id: b10
+  type: plate_push
+  duration_s: 3.0
+- id: b11
+  type: particle_field
+  duration_s: 3.0
+- id: b12
+  type: tube_flow
+  duration_s: 3.0
+- id: b13
+  type: glow_signal
+  duration_s: 3.0
+- id: b14
+  type: cutaway_reveal
+  duration_s: 3.0
+  drivers:
+    reveal:
+      start: 0
+      end: 0.8
+      t0: 0
+      t1: 3
+- id: b15
+  type: plate_push
+  duration_s: 3.0
+- id: b16
+  type: particle_field
+  duration_s: 3.0
+- id: b17
+  type: tube_flow
+  duration_s: 3.0
+- id: b18
+  type: glow_signal
+  duration_s: 3.0
+- id: b19
+  type: cutaway_reveal
+  duration_s: 3.0
+  drivers:
+    reveal:
+      start: 0
+      end: 0.8
+      t0: 0
+      t1: 3

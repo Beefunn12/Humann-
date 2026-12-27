@@ -1,0 +1,61 @@
+# Canary: a 10-s test video that exercises every built-in shot type on procedural TEST plates.
+# Not a real topic. Real videos use generated photoreal plates listed in assets.
+schema: medvid.video/1
+slug: canary
+title: "Engine canary (all built-in modules)"
+topic_area: test
+target: {fps: 30, res: [1920, 1080]}
+look: {saturation: 1.12, bloom: 0.04, grain_sigma: 2.0}
+shots:
+  - id: c01_plate
+    type: plate_push
+    duration_s: 1.2
+    params: {procedural: tissue}
+    camera: {move: push_in, amount_pct: 8}
+    overlays: [{type: label, text: "Plate push", target: [0.45, 0.55], anchor: [0.62, 0.3], at: 0.1}]
+  - id: c02_particles
+    type: particle_field
+    duration_s: 1.2
+    params: {procedural: lab, kind: sphere, color: [0.2, 0.6, 0.95], count: 35}
+  - id: c03_tube
+    type: tube_flow
+    duration_s: 1.2
+    params: {procedural: tissue}
+    drivers: {narrow: {curve: smoothstep, start: 0.0, end: 0.8, t0: 0.1, t1: 1.0}}
+  - id: c04_cutaway
+    type: cutaway_reveal
+    duration_s: 1.2
+    params: {outer_procedural: tissue, inner_procedural: bone}
+    drivers: {reveal: {curve: smoothstep, start: 0.0, end: 0.7, t0: 0.0, t1: 1.2}}
+  - id: c05_device
+    type: device_insert
+    duration_s: 1.1
+    params: {procedural: tissue}
+    drivers: {progress: {curve: ease_out, start: 0.0, end: 1.0, t0: 0.0, t1: 1.0}}
+  - id: c06_focus
+    type: rack_focus
+    duration_s: 1.0
+    params: {procedural: lab}
+    drivers: {focus: {curve: smoothstep, start: 0.1, end: 0.9, t0: 0.0, t1: 1.0}}
+    camera: {move: static}
+  - id: c07_radial
+    type: radial_warp
+    duration_s: 1.0
+    params: {procedural: eye}
+    drivers: {strength: {curve: smoothstep, start: 0.0, end: 0.8, t0: 0.0, t1: 1.0}}
+  - id: c08_signal
+    type: glow_signal
+    duration_s: 1.1
+    params: {procedural: nerve}
+    drivers: {progress: {curve: linear, start: 0.0, end: 1.0, t0: 0.0, t1: 1.1}}
+  - id: c09_card
+    type: card
+    duration_s: 1.0
+    params: {title: "120 M/S", subtitle: "fastest nerve signals", type_cps: 20}
+    camera: {move: static}
+audio:
+  sfx:
+    - {kind: thump, t: 0.0, gain_db: -14}
+    - {kind: bubble, t: 2.6, gain_db: -16}
+    - {kind: wet_pulse, t: 4.9, gain_db: -12}
+    - {kind: click, t: 9.0, gain_db: -14}

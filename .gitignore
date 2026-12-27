@@ -1,0 +1,13 @@
+build/
+__pycache__/
+*.egg-info/
+*.mp4
+*.wav
+*.pfm
+*.onnx
+*.bin
+.env
+secrets*
+# never commit third-party reference media, transcripts or frames
+ref/
+reference/

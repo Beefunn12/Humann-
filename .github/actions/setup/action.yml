@@ -1,0 +1,26 @@
+name: medvid setup
+description: Python + medvid engine + pinned BtbN ffmpeg (gpl 8.1 build, libvmaf), all cached.
+inputs:
+  extras: {description: "pip extras for the engine", default: ""}
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with: {python-version: "3.11", cache: pip, cache-dependency-path: engine/pyproject.toml}
+    - name: Cache ffmpeg
+      id: ffc
+      uses: actions/cache@v4
+      with: {path: ~/ffmpeg, key: ffmpeg-n8.1-latest-linux64-gpl-8.1-v1}
+    - name: Fetch pinned BtbN ffmpeg
+      if: steps.ffc.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        mkdir -p ~/ffmpeg && cd ~/ffmpeg
+        curl -sSL -o f.tar.xz https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n8.1-latest-linux64-gpl-8.1.tar.xz
+        tar -xf f.tar.xz --strip-components=1 && rm f.tar.xz
+    - name: Install engine
+      shell: bash
+      run: |
+        echo "$HOME/ffmpeg/bin" >> $GITHUB_PATH
+        pip install -q -e "engine${{ inputs.extras }}"
+        ~/ffmpeg/bin/ffmpeg -hide_banner -version | head -1

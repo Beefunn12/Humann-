@@ -1,0 +1,89 @@
+name: render
+# Distributed render of one video: plan -> up to 20 parallel shards -> audio -> join + QC -> release asset.
+on:
+  workflow_dispatch:
+    inputs:
+      video: {description: "path to video.yaml", default: "videos/canary/video.yaml"}
+      shards: {description: "max parallel shards (<=20)", default: "20"}
+      chunk: {description: "frames per chunk", default: "90"}
+      scale: {description: "resolution scale (0.5 = 540p animatic)", default: "1.0"}
+      tts: {description: "run Kokoro TTS if the video has vo", default: "true"}
+      publish: {description: "publish a prerelease with the mp4", default: "true"}
+permissions: {contents: write}
+concurrency: {group: "render-${{ inputs.video }}", cancel-in-progress: false}
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      matrix: ${{ steps.p.outputs.matrix }}
+      frames: ${{ steps.p.outputs.frames }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - id: p
+        run: |
+          medvid lint "${{ inputs.video }}"
+          medvid plan "${{ inputs.video }}" --shards ${{ inputs.shards }} --chunk ${{ inputs.chunk }} --out build/plan.json --matrix-out build/matrix.json
+          echo "matrix=$(cat build/matrix.json)" >> $GITHUB_OUTPUT
+          echo "frames=$(jq .total_frames build/plan.json)" >> $GITHUB_OUTPUT
+      - uses: actions/upload-artifact@v4
+        with: {name: plan, path: build/plan.json, retention-days: 7}
+  render:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix: ${{ fromJson(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - name: Render shard ${{ matrix.shard }}
+        run: |
+          /usr/bin/time -v medvid render "${{ inputs.video }}" --tasks "${{ matrix.tasks }}" --out-dir build/chunks --scale ${{ inputs.scale }} 2> build/time.txt
+          grep -E "Elapsed|Maximum resident" build/time.txt || true
+      - uses: actions/upload-artifact@v4
+        with: {name: "chunk-${{ matrix.shard }}", path: build/chunks/, retention-days: 7}
+  audio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with: {extras: "[tts]"}
+      - uses: actions/cache@v4
+        with: {path: build/models, key: kokoro-v1.0-models}
+      - run: medvid audio "${{ inputs.video }}" --out build/mix.wav ${{ inputs.tts != 'true' && '--no-tts' || '' }}
+      - uses: actions/upload-artifact@v4
+        with: {name: audio, path: "build/*.wav\nbuild/*.json", retention-days: 7}
+  join:
+    needs: [plan, render, audio]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@v4
+        with: {pattern: "chunk-*", path: build/chunks, merge-multiple: true}
+      - uses: actions/download-artifact@v4
+        with: {name: audio, path: build/audio}
+      - id: j
+        run: |
+          slug=$(python -c "import yaml,sys;print(yaml.safe_load(open('${{ inputs.video }}'))['slug'])")
+          echo "slug=$slug" >> $GITHUB_OUTPUT
+          medvid join build/chunks --out build/$slug.mp4 --audio build/audio/mix.wav --expected-frames ${{ needs.plan.outputs.frames }}
+          medvid qc build/$slug.mp4 --out build/$slug.qc.json
+          python - <<'PY' > build/stats.json
+          import json,glob
+          print(json.dumps([json.load(open(f))["stats"] for f in sorted(glob.glob("build/chunks/*.truth.json"))]))
+          PY
+      - uses: actions/upload-artifact@v4
+        with: {name: final, path: "build/*.mp4\nbuild/*.json", retention-days: 14}
+      - name: Publish prerelease
+        if: inputs.publish == 'true'
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          tag="render-${{ steps.j.outputs.slug }}-${{ github.run_id }}"
+          gh release create "$tag" build/*.mp4 build/*.qc.json build/stats.json --prerelease --title "$tag" --notes "Rendered by medvid from ${{ inputs.video }} (run ${{ github.run_id }})."

@@ -1,0 +1,48 @@
+name: bench
+# Measures runner setup, per-frame cost of the core 2.5D ops at 1080p, Mitsuba vs LuxCore (+OIDN), Kokoro TTS.
+on: {workflow_dispatch: {}}
+permissions: {contents: read}
+jobs:
+  ops:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo "t_start=$(date +%s)" >> $GITHUB_ENV
+      - uses: ./.github/actions/setup
+      - run: echo "setup_s=$(( $(date +%s) - t_start ))" | tee -a bench_ops.txt
+      - run: |
+          nproc; free -g | head -2
+          for s in c01_plate c02_particles c03_tube c04_cutaway c05_device c06_focus c07_radial c08_signal c09_card; do
+            medvid render videos/canary/video.yaml --tasks "$s:0:30:$s.mp4" --out-dir build/ops | tee -a bench_ops.txt
+          done
+      - uses: actions/upload-artifact@v4
+        with: {name: bench-ops, path: "bench_ops.txt\nbuild/ops/*.mp4"}
+  engines3d:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy: {fail-fast: false, matrix: {engine: [mitsuba, luxcore]}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11"}
+      - run: |
+          t=$(date +%s)
+          sudo apt-get -qq update && sudo apt-get -qq install -y llvm libegl1 >/dev/null
+          pip install -q numpy ${{ matrix.engine == 'mitsuba' && 'mitsuba' || 'pyluxcore' }}
+          mkdir -p ~/oidn && curl -sSL https://github.com/RenderKit/oidn/releases/download/v2.5.1/oidn-2.5.1.x86_64.linux.tar.gz | tar -xz -C ~/oidn --strip-components=1 || true
+          echo "setup_s=$(( $(date +%s) - t ))" | tee bench_${{ matrix.engine }}.txt
+      - run: python bench/bench_3d.py ${{ matrix.engine }} | tee -a bench_${{ matrix.engine }}.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: "bench-${{ matrix.engine }}", path: "bench_*.txt\n*.pfm\n*.png"}
+  tts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with: {extras: "[tts]"}
+      - run: python bench/bench_tts.py | tee bench_tts.txt
+      - uses: actions/upload-artifact@v4
+        with: {name: bench-tts, path: "bench_tts.txt\nbuild/tts_bench.wav"}
