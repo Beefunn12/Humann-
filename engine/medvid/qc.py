@@ -25,10 +25,11 @@ def run_qc(path: str, min_scene_gap_s: float = 1.0, ref: str | None = None) -> d
     r["cuts_too_close"] = [b for a, b in zip(cuts, cuts[1:]) if b - a < min_scene_gap_s]
     if has_audio(path):
         log = _ff(["-i", path, "-af", "ebur128=peak=true", "-vn"])
-        m = re.search(r"I:\s+(-?[\d.]+) LUFS", log)
-        tp = re.search(r"Peak:\s+(-?[\d.]+) dBFS", log)
-        r["lufs"] = float(m.group(1)) if m else None
-        r["true_peak"] = float(tp.group(1)) if tp else None
+        summary = log[log.rfind("Summary:"):] if "Summary:" in log else log  # per-frame lines start at -70 LUFS
+        m = re.findall(r"I:\s+(-?[\d.]+) LUFS", summary)
+        tp = re.findall(r"Peak:\s+(-?[\d.]+) dBFS", summary)
+        r["lufs"] = float(m[-1]) if m else None
+        r["true_peak"] = float(tp[-1]) if tp else None
     if ref:
         log = _ff(["-i", path, "-i", ref, "-lavfi", "libvmaf"])
         m = re.search(r"VMAF score: ([\d.]+)", log)
