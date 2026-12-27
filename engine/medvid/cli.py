@@ -89,6 +89,7 @@ def main(argv=None):
         from .audio.mix import mix
         spec = yaml.safe_load(open(args.video)).get("audio", {})
         dur = sum(s.duration_s for s in v.shots)
+        os.makedirs(os.path.dirname(args.out) or ".", exist_ok=True)
         vo_wav = None
         if spec.get("vo") and not args.no_tts:
             from .audio.tts import synth

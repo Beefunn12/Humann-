@@ -42,8 +42,10 @@ jobs:
       - uses: ./.github/actions/setup
       - name: Render shard ${{ matrix.shard }}
         run: |
-          /usr/bin/time -v medvid render "${{ inputs.video }}" --tasks "${{ matrix.tasks }}" --out-dir build/chunks --scale ${{ inputs.scale }} 2> build/time.txt
-          grep -E "Elapsed|Maximum resident" build/time.txt || true
+          mkdir -p build/chunks
+          start=$(date +%s)
+          medvid render "${{ inputs.video }}" --tasks "${{ matrix.tasks }}" --out-dir build/chunks --scale ${{ inputs.scale }}
+          echo "shard_render_s=$(( $(date +%s) - start ))"
       - uses: actions/upload-artifact@v4
         with: {name: "chunk-${{ matrix.shard }}", path: build/chunks/, retention-days: 7}
   audio:
