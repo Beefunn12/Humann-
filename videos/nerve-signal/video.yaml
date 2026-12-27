@@ -254,7 +254,7 @@ shots:
   - type: label
     text: Node of Ranvier
     target:
-    - 0.47
+    - 0.5
     - 0.5
     anchor:
     - 0.55
