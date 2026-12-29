@@ -82,7 +82,9 @@ class Shatter:
         edge = np.zeros((h, w), np.float32)
         edge[:, 1:] += lab[:, 1:] != lab[:, :-1]
         edge[1:, :] += lab[1:, :] != lab[:-1, :]
-        self.crack_mask = np.clip(cv2.GaussianBlur((edge > 0).astype(np.float32), (0, 0), 0.8) * 2, 0, 1) * (alpha > 0.2)
+        lw = max(1, int(round(max(h, w) / 220)))  # crack width scales with the sprite
+        e = cv2.dilate((edge > 0).astype(np.uint8), np.ones((2 * lw + 1, 2 * lw + 1), np.uint8)).astype(np.float32)
+        self.crack_mask = np.clip(cv2.GaussianBlur(e, (0, 0), 0.6 * lw + 0.4) * 1.5, 0, 1) * (alpha > 0.2)
         c = np.array([w / 2, h / 2], np.float32)
         self.frags = []
         for i in range(len(seeds)):
@@ -106,7 +108,10 @@ class Shatter:
             return sprite
         k = (self.crack_mask * min(crack, 1.0))[..., None]
         out = sprite.copy()
-        out[..., :3] *= (1 - 0.75 * k)
+        out[..., :3] *= (1 - 0.8 * k)
+        # bright rim along each fracture, slightly offset (light catching the new faces)
+        rim = np.roll(np.roll(k, -1, 0), -1, 1) - k
+        out[..., :3] += np.clip(rim, 0, 1) * 0.35 * out[..., 3:4]
         return out
 
     def pieces(self, apart: float, spread: float = 1.2, spin_deg: float = 140.0):

@@ -60,11 +60,11 @@ shots:
         - {id: urine, kind: flow, sprite: blob, color: [0.98, 0.88, 0.5], count: 26, size: 0.011, opacity: 0.5,
            tube: ureter, half_width: 0.045, speed: 0.2, clip: ureter, depth: [0.55, 0.9], dof: 2}
     drivers:
-      travel: {curve: smoothstep, start: 0.02, end: 0.74, u0: 0.0, u1: 1.0}
+      travel: {curve: smoothstep, start: 0.13, end: 0.76, u0: 0.0, u1: 1.0}
       squeeze: {curve: hold, start: 0.42, end: 0.42, t0: 0.0, t1: 0.0}
     camera: {move: push_in, amount_pct: 9, pan: [0.03, 0.02], parallax: 0.6}
     overlays:
-      - {type: label, text: "Ureter", at_word: ureter, target: [0.655, 0.60], anchor: [0.76, 0.30]}
+      - {type: label, text: "Ureter", at_word: ureter, target: [0.872, 0.73], anchor: [0.80, 0.33]}
   - id: s03_shock
     type: layers2d
     sentence: v3
@@ -78,16 +78,16 @@ shots:
           z: 0.85
           shadow: 0.0
           wrap: 0.15
-          motion: {wobble: 0.002, spin_dps: 2}
+          motion: {wobble: 0.0008}
           shatter: {n: 13, crack: crack, apart: apart, spread: 1.0, spin_deg: 120}
       warps:
-        - {type: ripple, follow: stone, starts: [0.12, 0.28, 0.44], frac: true, speed: 1.5, width: 0.07, amount: 0.35, glow: 0.18}
+        - {type: ripple, follow: stone, starts: [0.05, 0.22, 0.39], frac: true, speed: 0.8, width: 0.10, amount: 0.5, glow: 0.35}
       particles:
         - {id: dust, kind: burst, sprite: "layer:stone", count: 70, size: 0.014, center_layer: stone, reach: 0.5,
            k: apart, depth: [0.4, 1.0], focus: 0.85, dof: 5, spin_dps: 200, front: true}
     drivers:
-      crack: {curve: smoothstep, start: 0.0, end: 1.0, u0: 0.42, u1: 0.58}
-      apart: {curve: ease_out, start: 0.0, end: 1.0, u0: 0.58, u1: 1.0}
+      crack: {curve: smoothstep, start: 0.0, end: 1.0, u0: 0.45, u1: 0.62}
+      apart: {curve: ease_out, start: 0.0, end: 1.0, u0: 0.62, u1: 1.0}
     camera: {move: push_in, amount_pct: 14, parallax: 0.7}
     overlays:
       - {type: label, text: "Shock waves", at_word: shock, target: [0.83, 0.30], anchor: [0.66, 0.12]}
