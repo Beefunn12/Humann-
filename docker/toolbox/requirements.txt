@@ -10,7 +10,7 @@ scikit-image==0.25.2
 pyvista==0.46.4
 taichi==1.7.4
 opensimplex==0.4.5.1
-kokoro-onnx==0.4.9
+kokoro-onnx==0.7.0
 soundfile==0.13.1
 librosa==0.11.0
 pyloudnorm==0.1.1
@@ -19,3 +19,11 @@ pydantic==2.11.7
 pyyaml==6.0.2
 pytest==8.4.1
 ruff==0.12.7
+# v2 (layered-plate pipeline + QC)
+onnxruntime==1.23.2
+pysubs2==1.8.1
+ffmpeg-normalize==1.47.8
+imagehash==5.0.3
+scenedetect==0.7.4
+colour-science==0.4.7
+OpenEXR==3.5.5

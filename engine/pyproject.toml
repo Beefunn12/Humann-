@@ -14,7 +14,8 @@ dependencies = [
 ]
 [project.optional-dependencies]
 otio = ["opentimelineio>=0.17"]
-tts = ["kokoro-onnx>=0.4,<0.6", "soundfile>=0.12"]
+tts = ["kokoro-onnx>=0.7,<0.8", "soundfile>=0.12"]
+layers = ["onnxruntime>=1.18"]
 render3d = ["mitsuba>=3.5,<4"]  # scene3d also needs Intel OIDN (oidnDenoise, in the toolbox image)
 dev = ["pytest>=8", "ruff>=0.5"]
 
