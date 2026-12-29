@@ -37,7 +37,7 @@ class Scene3DShot(ShotPlugin):
         self.spp = int(os.environ.get("MEDVID_SPP", q.get("spp", 64)))
         self.subframes = max(1, int(q.get("subframes", 2)))
         self.shutter = float(q.get("shutter", 0.5))
-        self.aux_spp = int(q.get("aux_spp", 4))
+        self.aux_spp = int(q.get("aux_spp", 32))  # noisy guides make OIDN keep noise
         self.sss = bool(int(os.environ.get("MEDVID_SSS", "1" if q.get("sss", True) else "0")))
         self.denoise = bool(q.get("denoise", True))
         self.tmp = tempfile.mkdtemp(prefix="scene3d_")
@@ -162,7 +162,8 @@ class Scene3DShot(ShotPlugin):
         if self.denoise:
             color = self._oidn(color, albedo, normal)
         lin = self._haze(np.maximum(color, 0), depth, cam)
-        lin = self._sprites(lin, depth, cam, t)
+        if self.P.get("quality", {}).get("sprites", False):  # optional screen-space ion halos (off: ions are real emitters)
+            lin = self._sprites(lin, depth, cam, t)
         sig = next(iter(self.sc.signals.values()), None)
         self.truth.append({"t": round(t, 3), "render_s": round(time.time() - t_start, 2), "focus": round(cam["focus"], 3),
                            "pos": [round(float(x), 3) for x in cam["pos"]],

@@ -111,7 +111,8 @@ class Scene3D:
             med = None
             if typ == "sss" and not sss:
                 typ = "wet"
-                m = {**m, "color": m.get("fallback_color", m.get("color", [0.8, 0.75, 0.6]))}
+                m = {**m, "color": m.get("fallback_color", m.get("color", [0.8, 0.75, 0.6])),
+                     "roughness": m.get("roughness_wet", m.get("roughness", 0.3))}
             if typ == "sss":
                 bsdf = mi.load_dict({"type": "roughdielectric", "distribution": "ggx", "alpha": float(m.get("roughness", 0.12)),
                                      "int_ior": float(m.get("ior", 1.4)), "ext_ior": float(m.get("ext_ior", 1.0))})
@@ -133,9 +134,11 @@ class Scene3D:
         r0, amp, freq, spd = float(o["radius"]), float(o.get("noise", {}).get("amp", 0.04)), \
             float(o.get("noise", {}).get("freq", 2.5)), float(o.get("noise", {}).get("speed", 0.3))
         bulge, seed = float(o.get("bulge", 0.12)), self.seed + 11
+        fine = float(o.get("noise", {}).get("fine_amp", 0.0))
 
         def fn(s, th, P):
-            r = r0 * (1 + amp * fbm(P * freq + np.array([0, 0, t * spd]), seed))
+            r = r0 * (1 + amp * fbm(P * freq + np.array([0, 0, t * spd]), seed)
+                      + fine * fbm(P * 9.0 + np.array([0, t * spd, 0]), seed + 3, 2))
             if sig is not None and layout is not None:
                 acts = [(sig.node_act(k, t), c) for k, c in enumerate(layout["nodes"])]
                 for a, c in acts:
@@ -150,12 +153,14 @@ class Scene3D:
         nz = o.get("noise", {}); amp, freq, spd = float(nz.get("amp", 0.035)), float(nz.get("freq", 1.8)), float(nz.get("speed", 0.25))
         sp = o.get("spiral", {}); samp, wraps, pitch = float(sp.get("amp", 0.006)), float(sp.get("wraps", 3)), float(sp.get("pitch", 0.09))
         breathe = float(o.get("breathe", 0.012)); seed = self.seed + 23 + seed_off
+        fine, ffreq = float(nz.get("fine_amp", 0.0)), float(nz.get("fine_freq", 7.0))
 
         def fn(s, th, P):
             x = np.minimum(s - a, b - s)
             q = np.clip(x / taper, 0, 1)
             prof = np.sqrt(np.clip(q * (2 - q), 0, 1))
             r = R * prof * (1 + amp * fbm(P * freq + np.array([0, 0, t * spd]), seed)
+                            + fine * fbm(P * ffreq + np.array([t * spd * 0.5, 0, 0]), seed + 5, 2)
                             + breathe * np.sin(2 * np.pi * 0.25 * t + s * 0.9))
             r = r + samp * prof * np.sin(wraps * th + 2 * np.pi * s / pitch)
             if sig is not None:
@@ -215,9 +220,13 @@ class Scene3D:
             elif kind == "channels":
                 self._add_channels(o, t, add, campos, near)
             elif kind == "ions":
-                for i, (c, r, mat) in enumerate(self.ions(o, t, campos, near)):
-                    scene[f"ion_{o.get('id', 'ions')}_{i}"] = {
-                        "type": "sphere", "center": c.tolist(), "radius": float(r), "bsdf": mats[mat][0]}
+                self.ions(o, t, campos, near)
+                w = float(self.P.get("quality", {}).get("ion_emitter_weight", 0.03))
+                for i, (c, r, mat, glow, gs) in enumerate(self._last_ions):
+                    d = {"type": "sphere", "center": c.tolist(), "radius": float(r), "bsdf": mats[mat][0]}
+                    if gs > 1e-3:  # the ion itself glows: real emitter, seen through DOF and lighting its surroundings
+                        d["emitter"] = {"type": "area", "radiance": _rgb(np.asarray(glow) * gs), "sampling_weight": w}
+                    scene[f"ion_{o.get('id', 'ions')}_{i}"] = d
             elif kind == "motes":
                 for i, (c, r) in enumerate(self.motes(o, t, campos)):
                     scene[f"mote_{i}"] = {"type": "sphere", "center": c.tolist(), "radius": float(r), "bsdf": mats[o["material"]][0]}
@@ -300,7 +309,7 @@ class Scene3D:
         for i, (a, b, med) in enumerate(cuts):
             if b - a < 1e-3:
                 continue
-            V, N, UV, F = tube(curve, a, b, fn, per_unit=float(o.get("per_unit", 48)), sides=int(o.get("sides", 56)))
+            V, N, UV, F = tube(curve, a, b, fn, per_unit=float(o.get("per_unit", 48)), sides=int(o.get("sides", 64)))
             em = None
             if tex is not None:
                 ss = np.linspace(a, b, 64)
@@ -309,7 +318,7 @@ class Scene3D:
                                                          "filter_type": "bilinear"}}
             add(f"{o['id']}{i}", V, N, UV, F, o["material"], emitter=em, exterior=med)
 
-    def _add_sheath(self, o, curve, layout, t, add, mats, key, campos, near, per_unit=36, sides=72, fiber=False):
+    def _add_sheath(self, o, curve, layout, t, add, mats, key, campos, near, per_unit=48, sides=96, fiber=False):
         import mitsuba as mi
         sig = None if fiber else (self.signals.get(o.get("signal")) if o.get("signal") else None)
         for i, (a, b) in enumerate(layout["segs"]):
@@ -348,7 +357,8 @@ class Scene3D:
                 continue
             act = sig.node_act(k, t) if sig else 0.0
             sz = float(o.get("size", 1.0))
-            parts = [torus_on(P[j], nrm[j], 0.045 * sz * (1 + 0.45 * act), 0.024 * sz, seed=k * 100 + j, t=t)
+            parts = [torus_on(P[j], nrm[j], 0.045 * sz * (1 + 0.45 * act), 0.024 * sz, seed=k * 100 + j, t=t,
+                              amp=float(o.get("lumpy", 0.25)))
                      for j in range(len(P))]
             add(f"chan{k}", *merge(parts), o["material"])
 
@@ -386,15 +396,19 @@ class Scene3D:
                     pos = wander * (1 - g1[:, None]) + mouth * g1[:, None]
                     pos = pos * (1 - g2[:, None]) + inside * g2[:, None]
                     size = rr * (1 - ease((g - 0.8) / 0.2))
+                    moving = np.sin(np.pi * np.clip(g, 0, 1)) ** 0.5
                 else:
                     lag = float(sp.get("after_s", 0.35))
                     g = np.clip((t - Tk - lag - delay) / (dur * 1.6), 0, 1) if np.isfinite(Tk) else np.zeros(n)
                     e = ease(g)
                     pos = inside * (1 - e[:, None]) + wander * e[:, None]
                     size = rr * ease(g / 0.15)
+                    moving = np.sin(np.pi * np.clip(g, 0, 1)) ** 0.5
+                idle = float(sp.get("idle_glow", 0.25))
                 for j in range(n):
                     if size[j] > 1e-3:
-                        out.append((pos[j], size[j], sp["material"], sp.get("glow", [1, 0.6, 0.2]), float(sp.get("glow_strength", 1.0))))
+                        gs = float(sp.get("glow_strength", 1.0)) * (idle + (1 - idle) * moving[j])
+                        out.append((pos[j], size[j], sp["material"], sp.get("glow", [1, 0.6, 0.2]), gs))
         self._last_ions = out
         return [(p, r, m) for p, r, m, *_ in out]
 
