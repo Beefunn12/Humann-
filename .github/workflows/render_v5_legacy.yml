@@ -1,0 +1,104 @@
+name: render_v5_legacy
+# GOLDEN REFERENCE: the original v5 stent code (videos/v5-stent-legacy, minimal port) rendered on 20 shards.
+# plan -> 20 shards (lossless yuv420p segments) -> join (ONE libx264 medium crf20 encode = original settings,
+# original mix5.wav as AAC 192k; audio5.py re-run and checked bit-for-bit) -> prerelease. Every job logs its seconds.
+on:
+  workflow_dispatch:
+    inputs:
+      shards: {description: "parallel shards (rule: 20)", default: "20"}
+permissions: {contents: write, packages: read}
+concurrency: {group: render-v5-legacy, cancel-in-progress: false}
+defaults: {run: {shell: bash}}
+env:
+  V5_ASSETS: videos/stent-v5/assets
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/beefunn12/humann-toolbox:v2
+      credentials: {username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}"}
+    timeout-minutes: 10
+    outputs:
+      matrix: ${{ steps.p.outputs.matrix }}
+      nf: ${{ steps.p.outputs.nf }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: |
+          export V5_ASSETS="$GITHUB_WORKSPACE/$V5_ASSETS"
+          nf=$(python videos/v5-stent-legacy/render5.py nf 2>/dev/null | tail -1)
+          echo "nf=$nf" >> $GITHUB_OUTPUT
+          python - "$nf" "${{ inputs.shards }}" >> $GITHUB_OUTPUT <<'PY'
+          import json, sys, math
+          nf, n = int(sys.argv[1]), int(sys.argv[2]); c = math.ceil(nf / n)
+          inc = [{"shard": i, "f0": i * c, "f1": min(nf, (i + 1) * c)} for i in range(n) if i * c < nf]
+          print("matrix=" + json.dumps({"include": inc}))
+          PY
+          python -c "import numpy, cv2, PIL; print('numpy', numpy.__version__, 'opencv', cv2.__version__, 'pillow', PIL.__version__)"; nproc
+  shard:
+    needs: plan
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/beefunn12/humann-toolbox:v2
+      credentials: {username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}"}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix: ${{ fromJson(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Render frames ${{ matrix.f0 }}-${{ matrix.f1 }}
+        run: |
+          export V5_ASSETS="$GITHUB_WORKSPACE/$V5_ASSETS"
+          mkdir -p build/seg; s=$(date +%s%N)
+          python -W ignore videos/v5-stent-legacy/render5.py video "$GITHUB_WORKSPACE/build/seg/seg_$(printf %02d ${{ matrix.shard }}).mkv" --frames ${{ matrix.f0 }}:${{ matrix.f1 }}
+          e=$(date +%s%N); ms=$(( (e - s) / 1000000 ))
+          echo "{\"shard\": ${{ matrix.shard }}, \"frames\": $(( ${{ matrix.f1 }} - ${{ matrix.f0 }} )), \"render_ms\": $ms}" | tee build/seg/time_$(printf %02d ${{ matrix.shard }}).json
+      - uses: actions/upload-artifact@v4
+        with: {name: "seg-${{ matrix.shard }}", path: build/seg/, retention-days: 3, compression-level: 0}
+  join:
+    needs: [plan, shard]
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/beefunn12/humann-toolbox:v2
+      credentials: {username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}"}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {pattern: "seg-*", path: build/seg, merge-multiple: true}
+      - name: Join + encode like the original + mux original mix
+        run: |
+          s=$(date +%s)
+          ls build/seg/*.mkv | sort | sed "s/^/file '/; s/$/'/" | sed "s|file '|file '$GITHUB_WORKSPACE/|" > build/list.txt
+          ffmpeg -y -v error -f concat -safe 0 -i build/list.txt -c:v libx264 -preset medium -crf 20 -pix_fmt yuv420p build/video.mp4
+          ffmpeg -y -v error -i build/video.mp4 -i $V5_ASSETS/mix5.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 192k -shortest build/v5_github_legacy.mp4
+          echo "join_encode_s=$(( $(date +%s) - s ))"
+          n=$(ffprobe -v error -count_packets -select_streams v:0 -show_entries stream=nb_read_packets -of csv=p=0 build/v5_github_legacy.mp4)
+          echo "frames=$n expected=${{ needs.plan.outputs.nf }}"; test "$n" = "${{ needs.plan.outputs.nf }}"
+          python - <<'PY'
+          import glob, json
+          t = [json.load(open(f)) for f in sorted(glob.glob("build/seg/time_*.json"))]
+          for x in t: x["render_s"] = x.pop("render_ms") / 1000
+          s = sum(x["render_s"] for x in t); fr = sum(x["frames"] for x in t)
+          out = {"shards": t, "sum_render_s": round(s, 1), "frames": fr, "max_shard_render_s": max(x["render_s"] for x in t),
+                 "machine_s_per_frame": round(s / fr, 3)}
+          json.dump(out, open("build/legacy_timing.json", "w"), indent=1); print(json.dumps(out)[:600])
+          PY
+      - name: Re-run audio5.py and check against the originals
+        run: |
+          mkdir -p /tmp/a && cp $V5_ASSETS/vo_*.wav $V5_ASSETS/vo.txt $V5_ASSETS/vo_durs.json videos/v5-stent-legacy/audio5.py /tmp/a/
+          (cd /tmp/a && python audio5.py)
+          (cd /tmp/a && sha256sum bed5.wav vo5.wav) | tee build/audio5_rerun_sha256.txt
+          grep -E "bed5|vo5" videos/v5-stent-legacy/original_sha256.txt | awk '{print $1, $2}' > /tmp/o.txt
+          awk '{print $1, $2}' build/audio5_rerun_sha256.txt > /tmp/n.txt
+          if diff /tmp/o.txt /tmp/n.txt; then echo "audio5 identical=true" | tee build/audio5_check.txt; else echo "audio5 identical=false" | tee build/audio5_check.txt; fi
+      - uses: actions/upload-artifact@v4
+        with: {name: legacy-final, path: "build/v5_github_legacy.mp4\nbuild/*.json\nbuild/*.txt", retention-days: 14}
+      - name: Publish prerelease
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          tag="v5-legacy-golden-${{ github.run_id }}"
+          gh release create "$tag" build/v5_github_legacy.mp4 build/legacy_timing.json build/audio5_check.txt --prerelease --title "$tag" --notes "Golden reference: original v5 code on ${{ inputs.shards }} shards (run ${{ github.run_id }})."

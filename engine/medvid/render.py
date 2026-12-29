@@ -33,6 +33,13 @@ def finish(lin: np.ndarray, shot, look: dict, t: float, frame_idx: int, seed: in
     return grain(out, g, seed + frame_idx) if g > 0 else out
 
 
+_PLUGIN = None
+
+
+def _srgb_frame(i):
+    return np.ascontiguousarray(_PLUGIN.frame_u8(i)).tobytes()
+
+
 def ffmpeg_writer(path: str, size, fps: int, crf: int = 16, preset: str = "medium"):
     cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{size[0]}x{size[1]}",
            "-r", str(fps), "-i", "-", "-c:v", "libx264", "-preset", preset, "-crf", str(crf), "-pix_fmt", "yuv420p",
@@ -53,6 +60,21 @@ def render_shot(video, shot_id: str, out_path: str, f0: int = 0, f1: int | None 
     os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
     w = ffmpeg_writer(out_path, size, fps)
     t_start = time.time()
+    n_frames = f1 - f0
+    if getattr(plugin, "srgb_out", False):  # plugin finishes its own frames (camera, grade, labels) in sRGB
+        plugin.look = look
+        procs = int(os.environ.get("MEDVID_PROCS", os.cpu_count() or 1))
+        if procs > 1 and f1 - f0 >= 16:  # frames are independent (sims are per-shot + deterministic): use every core
+            import multiprocessing as mp
+            global _PLUGIN
+            _PLUGIN = plugin
+            with mp.get_context("fork").Pool(procs) as pool:
+                for b in pool.imap(_srgb_frame, range(f0, f1), chunksize=4):
+                    w.stdin.write(b)
+        else:
+            for i in range(f0, f1):
+                w.stdin.write(np.ascontiguousarray(plugin.frame_u8(i)).tobytes())
+        f0 = f1
     for i in range(f0, f1):
         t = i / fps
         lin = plugin.frame(t)
@@ -66,8 +88,8 @@ def render_shot(video, shot_id: str, out_path: str, f0: int = 0, f1: int | None 
     w.stdin.close()
     if w.wait() != 0:
         raise RuntimeError("ffmpeg failed")
-    stats = {"shot": shot_id, "frames": f1 - f0, "seconds": round(time.time() - t_start, 3),
-             "ms_per_frame": round(1000 * (time.time() - t_start) / max(f1 - f0, 1), 1), "size": size}
+    stats = {"shot": shot_id, "frames": n_frames, "seconds": round(time.time() - t_start, 3),
+             "ms_per_frame": round(1000 * (time.time() - t_start) / max(n_frames, 1), 1), "size": size}
     if truth_path:
         with open(truth_path, "w") as f:
             json.dump({"stats": stats, "truth": plugin.truth}, f)
@@ -79,6 +101,9 @@ def render_still(video, shot_id: str, t: float, base_dir: str = ".", scale: floa
     size = (int(video.target.res[0] * scale) // 2 * 2, int(video.target.res[1] * scale) // 2 * 2)
     plugin = registry.get(shot.type)(shot, size, video.target.fps, base_dir)
     n = int(round(shot.duration_s * video.target.fps))
+    if getattr(plugin, "srgb_out", False):
+        plugin.look = {**video.look, **shot.grade}
+        return plugin.frame_u8(int(round(t * video.target.fps))).astype(np.float32) / 255.0
     lin = plugin.frame(t)
     ctx, u = None, t * video.target.fps / max(n - 1, 1)
     if plugin.camera_after:

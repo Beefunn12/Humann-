@@ -5,7 +5,7 @@ import json
 from .cas import shot_key
 
 COST = {"card": 0.3, "plate_push": 0.6, "radial_warp": 1.0, "rack_focus": 1.2, "cutaway_reveal": 1.2,
-        "glow_signal": 1.0, "device_insert": 1.0, "particle_field": 1.5, "tube_flow": 1.5, "scene3d": 80.0, "layers2d": 1.0}
+        "glow_signal": 1.0, "device_insert": 1.0, "particle_field": 1.5, "tube_flow": 1.5, "scene3d": 80.0, "layers2d": 1.0, "stage2d": 1.0}
 
 
 def shards_per_shot(video, max_shards: int) -> dict:

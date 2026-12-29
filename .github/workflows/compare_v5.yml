@@ -1,0 +1,41 @@
+name: compare_v5
+# Frame-exact comparison of the original sandbox v5 mp4, the golden legacy GitHub render and the data-only stage2d
+# render (PSNR/SSIM, frame count, black/freeze/loudness, regress checks, side-by-side sheet).
+on:
+  workflow_dispatch:
+    inputs:
+      original_tag: {default: "v5-original-sandbox"}
+      legacy_tag: {required: true}
+      generic_tag: {required: true}
+permissions: {contents: write, packages: read}
+defaults: {run: {shell: bash}}
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/beefunn12/humann-toolbox:v2
+      credentials: {username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}"}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/engine
+      - env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          mkdir -p cmp
+          gh release download "${{ inputs.original_tag }}" -p "*.mp4" -D cmp/o
+          gh release download "${{ inputs.legacy_tag }}" -p "*.mp4" -D cmp/l
+          gh release download "${{ inputs.generic_tag }}" -p "*.mp4" -D cmp/g
+          ls -la cmp/*
+          cat > cmp/regress.json <<'J'
+          {"balloon": {"t0": 0.4, "t1": 2.7, "roi": [0.30, 0.25, 0.75, 0.75]}, "heart": {"t0": 16.94, "t1": 25.34}}
+          J
+          python tools/compare_videos.py --ref cmp/o/*.mp4 --cand github_legacy=$(ls cmp/l/*.mp4) --cand github_stage2d=$(ls cmp/g/*.mp4) \
+            --frames 15,60,282,446,596,720,874,1107,1279,1364,1596,1823,1903,1989,2147,2302,2574,2671,2839,2960,3153,3235 \
+            --sheet cmp/v5_compare.jpg --sheet-frames 60,1364,2147 --regress cmp/regress.json --out cmp/compare.json
+          python - <<'PY'
+          from medvid import regress; import json, glob
+          print(json.dumps({k: regress.run(glob.glob(f"cmp/{d}/*.mp4")[0], {"heart": {"t0": 100.9, "t1": 106.75}}) for k, d in (("original","o"),("legacy","l"),("stage2d","g"))}))
+          PY
+      - uses: actions/upload-artifact@v4
+        with: {name: compare, path: "cmp/*.json\ncmp/*.jpg", retention-days: 14}

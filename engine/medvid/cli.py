@@ -98,6 +98,11 @@ def main(argv=None):
         spec = yaml.safe_load(open(args.video)).get("audio", {})
         dur = sum(s.duration_s for s in v.shots)
         os.makedirs(os.path.dirname(args.out) or ".", exist_ok=True)
+        if spec.get("mix_wav"):  # a finished mix supplied with the video (e.g. made elsewhere / earlier)
+            import shutil
+            shutil.copyfile(os.path.join(base, spec["mix_wav"]), args.out)
+            print(json.dumps({"mix_wav": spec["mix_wav"], "copied_to": args.out}))
+            return 0
         vo_wav = None
         if spec.get("vo_wav") and os.path.exists(os.path.join(base, spec["vo_wav"])):
             vo_wav = os.path.join(base, spec["vo_wav"])  # measured once by `medvid prep`

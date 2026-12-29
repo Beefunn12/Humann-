@@ -1,0 +1,597 @@
+# How a heart stent works (v5, 2026-11-13) expressed as DATA ONLY for the generic `stage2d` shot type.
+# No topic code: every motion is a generic element (tube warp, tube cells, tube sprites, tunnel cells, radial opening,
+# plate reveal, geodesic reveal, band warp, jet, emit-from-pixels, drift, flyby, region tint, path stroke, labels,
+# counter, edge flash, spot) driven by expressions over lt (shot time), T (cut span), gt (video time) and `vars`.
+# Timeline: one pre-recorded Kokoro segment per shot (audio.segments); the finished v5 mix is used as the soundtrack.
+schema: medvid.video/1
+slug: stent-v5
+title: How a Heart Stent Works (v5 as data)
+topic_area: medicine
+target: {fps: 30, res: [1920, 1080], loudness_lufs: -16.0}
+look:
+  fade_in_s: 0.35
+  fade_out_s: 1.2
+  stage_grade: {sat: 1.1, contrast: 1.05, bloom_thr: 205, bloom_gain: 3.0, bloom_blur: 6, bloom_mix: 0.22,
+                vignette: 0.22, vig_r: 0.62, vig_pow: 1.6, grain: 1.8, grain_frames: 6}
+audio:
+  segments: {durs: assets/vo_durs.json, texts: assets/vo.txt, lead_in_s: 0.45, gap_comma_s: 0.10, gap_s: 0.24,
+             tail_s: 2.6, picture_lead_frames: 2}
+  mix_wav: assets/mix5.wav
+
+# ------------------------------------------------------------------ shared data (YAML anchors) ----------
+x-assets: &assets
+  A1: assets/A1_diag_cut.png
+  A3: assets/A3_tunnel_healthy.png
+  A4: assets/A4_tunnel_plaque.png
+  A5: assets/A5_side_narrow.png
+  A6: assets/A6_heart.png
+  A6b: assets/A6b_heart_stented.png
+  A7: assets/A7_wrist.png
+  A8: assets/A8_body_map.png
+  A9: assets/A9_front_lesion.png
+  A10: assets/A10_cath_tip.png
+  A11: assets/A11_angio.png
+  A12: assets/A12_nozzle.png
+  A13: assets/A13_product.png
+  A14: assets/A14_struts_macro.png
+  A15: assets/A15_struts_wall.png
+  A16: assets/A16_puncture.png
+  A17: assets/A17_gauze.png
+  A18: assets/A18_platelets.png
+  A20: assets/A20_balloon_front.png
+  A21: assets/A21_ring_front.png
+  rbc_png: assets/rbc.png
+  crimp_png: assets/cath_crimped.png
+  balloon_png: assets/balloon_open.png
+  stent_png: assets/stent_open.png
+  macro_bg: assets/plate_macro_bg.png
+  tunnel_stent: assets/plate_tunnel_stent.png
+  font: assets/Oswald.ttf
+
+x-sprites: &sprites
+  rbc: {file: rbc_png, ops: [despill, bbox]}
+  crimp: {file: crimp_png, ops: [despill]}
+  crimp_tight: {file: crimp_png, ops: [despill, bbox]}
+  balloon: {file: balloon_png, ops: [despill]}
+  stent: {file: stent_png, ops: [despill]}
+  cathtip: {file: A10, ops: [despill]}
+  gauze: {file: A17, ops: [despill, bbox]}
+  balloon_front: {file: A20, ops: [{circle: [688, 384, 380]}, despill]}
+  ring_front: {file: A21, ops: [despill, {crop: [337, 49, 1037, 749]}, {ring_alpha: [350, 350, 225, 25]}]}
+  tin: {from_plate: A3, ops: [{crop: [456, -27, 1596, 1113]}, rgba, {circle: ["w/2", "h/2", "w/2 - 4"]}]}
+  dye0: {blob: 96, color: [245, 248, 255], seed: 0}
+  dye1: {blob: 96, color: [245, 248, 255], seed: 1}
+  dye2: {blob: 96, color: [245, 248, 255], seed: 2}
+  dye3: {blob: 96, color: [245, 248, 255], seed: 3}
+  dye4: {blob: 96, color: [245, 248, 255], seed: 4}
+  dye5: {blob: 96, color: [245, 248, 255], seed: 5}
+  mol44: {molecule: 44}
+  mol60: {molecule: 60}
+  mol80: {molecule: 80}
+
+x-atlases: &atlases
+  cells: {sprite: rbc, n: 24, thumb: 200}
+
+x-label-font: &lfont {file: font, size: 58, wght: 600}
+x-big-font: &bfont {file: font, size: 120, wght: 700}
+
+# the diagonal cut-away artery: axis, wall profiles (plaque = pinches), opening law, warp band, lumen mask
+x-diag-tubes: &diagtubes
+  art:
+    origin: [150, 600]
+    axis: [0.9220442, -0.3870846]
+    top: {base: [[0, -82]], pinches: [{c: 625, w: 190, to: -12}]}
+    bottom: {base: [[400, 85], [950, 58]], pinches: [{c: 630, w: 230, to: 10}]}
+    open: {len: 470, taper: 45, pad: 3, margin_top: 4, margin_bottom: 3}
+    warp_outer: 150
+    mask: {inset: 1, soft: 4, s_range: [8, 1185], s_soft: 10}
+
+# device state -> cell flow simulation (device occupies the lumen centre while inflating / crimped)
+x-diag-sim: &diagsim
+  kind: tube_cells
+  tube: art
+  n: 64
+  r: 13
+  smax: 1260
+  smin: -160
+  slen: 1180
+  warmup: 260
+  flow: flow
+  R: "max((R if open else (16 if crimp else 0)), Rs) if (R if open else (16 if crimp else 0)) else Rs"
+  sc: dsc
+  dev_len: 470
+  dev_on: "(R if open else (16 if crimp else 0)) > 0"
+
+x-diag-base: &diagbase {type: tube_warp, plate: A1, tube: art, R: "max(R, Rs)", sc: 630}
+
+x-far: &far
+  type: group
+  mask: {tube: art, R: "max(R, Rs)", sc: 630}
+  children:
+    - {type: cells, sim: cells, near: false, sc: 630,
+       R: "(R if open else (16 if crimp else 0)) if (R if open else (16 if crimp else 0)) > 0 else max(R, Rs)",
+       dev_on: "(crimp or open or Rs > 0) and (R if open else (16 if crimp else 0)) > 0"}
+
+x-near-cells: &nearcells
+  {type: cells, sim: cells, near: true, sc: 630,
+   R: "(R if open else (16 if crimp else 0)) if (R if open else (16 if crimp else 0)) > 0 else max(R, Rs)",
+   dev_on: "(crimp or open or Rs > 0) and (R if open else (16 if crimp else 0)) > 0"}
+
+x-near: &near
+  type: group
+  mask: {tube: art, R: "max(R, Rs)", sc: 630}
+  children: [*nearcells]
+
+# guide wire, catheter, crimped device, balloon (height = 2R: thin start, grows; wrinkles when deflating), stent
+x-device: &device
+  type: group
+  visible: "crimp or open or wire_on or cath_on or Rs > 0"
+  children:
+    - {type: tube_line, visible: wire_on, tube: art, s0: -60, s1: wire_tip, n_centre: 0.9, pts: 40, width: 3.2,
+       color: [170, 172, 180]}
+    - {type: tube_line, visible: cath_on, tube: art, s0: -80, s1: cath_tip, n_centre: 0.5, pts: 30, width: "13*F*0.6",
+       color: [120, 124, 134], tip_dot: 6}
+    - {type: tube_sprite, visible: crimp, tube: art, sprite: crimp, s: dsc, n_centre: 0.5, len: 440, body_len: 640,
+       height: 34, body_h: 136, factor_h: true, min_px: 4, anchor: [700, 383.5]}
+    - {type: tube_line, visible: open, tube: art, s0: -80, s1: "dsc - 470/2 + 10", n: 0, pts: 20, width: "13*F*0.6",
+       color: [120, 124, 134]}
+    - {type: tube_sprite, visible: "open and R > 0", tube: art, sprite: balloon, s: dsc, n: 0, len: 470, body_len: 920,
+       height: "2*R", body_h: 220, min_body: 6, anchor: [700, null],
+       alpha: "0.86 * (0.75 + 0.25 * R / 84) if defl else 0.86", wrinkle: "(60 - R) / 60 if defl and R < 60 else 0"}
+    - {type: tube_sprite, visible: "Rs > 0", tube: art, sprite: stent, s: 630, n: 0, len: 440, body_len: 1274,
+       height: "2*Rs", body_h: 343, min_px: 6, anchor: [704, null]}
+
+x-diag-els: &diagels [*far, *device, *near]
+
+x-front-base: &frontbase {type: radial_open, plate: A9, center: ["680*F", "345*F"], r_open: "110*F", r_wall: "360*F"}
+
+shots:
+  # 1 "This is a stent. A tiny metal mesh tube that can reopen a blocked heart artery."
+  - id: s01_hook
+    type: stage2d
+    duration_s: 1
+    assets: *assets
+    params:
+      sprites: *sprites
+      atlases: *atlases
+      tubes: *diagtubes
+      sims: {cells: {<<: *diagsim, seed: 1}}
+      vars: {pre: "lt < 0.5", R: "0 if pre else lerp(16, 72, eio((lt - 0.5) / 2.1))", Rs: "0 if pre else min(74, R + 2)",
+             flow: 1.0, crimp: pre, open: "not pre", wire_on: 1, wire_tip: 1150, cath_on: 0, cath_tip: 0, dsc: 630, defl: 0}
+      base: *diagbase
+      elements: *diagels
+      camera: {cx: "735*F", cy: "354*F", zoom: "lerp(1.05, 1.24, eio(lt / T))", rot: "lerp(-1.0, 0.5, lt / T)"}
+
+  # 2 plaque builds up inside the artery wall (POV tunnel, plaque grows from the wall inward)
+  - id: s02_growth
+    type: stage2d
+    duration_s: 1
+    assets: *assets
+    params:
+      sprites: *sprites
+      atlases: *atlases
+      sims: {g: {kind: tunnel, n: 46, seed: 11, speed: 0.04, warmup: 200}}
+      vars: {g: "eio((lt - 0.6) / (T * 0.75))"}
+      base: {type: plate_reveal, a: A3, b: A4, center: ["684*F", "362*F"], front: "lerp(900 * F, 60 * F, g)", soft: "90*F"}
+      elements:
+        - {type: tunnel, sim: g, vp: ["684*F", "362*F"], R0: "560*F", cell: 120,
+           frac: "lerp(0.75, 0.42, g) if 1.2 < z < 4.5 else 0.75"}
+      camera: {cx: "684*F + 20 * sin(lt * 0.5)", cy: "362*F", zoom: "lerp(1.02, 1.3, eio(lt / T))", rot: "1.2 * sin(lt * 0.3)"}
+
+  # 3 the plaque narrows the passage (side view, cells queue and go single file)
+  - id: s03_side
+    type: stage2d
+    duration_s: 1
+    assets: *assets
+    params:
+      sprites: *sprites
+      atlases: *atlases
+      tubes:
+        side:
+          origin: [0, 371]
+          axis: [1, 0]
+          top: {base: [[0, 170], [1376, 230]], extrapolate: true, pinch_f32: true, pinches: [{c: 700, w: 330, to: 345}], shift: -371}
+          bottom: {base: [[0, 560], [1376, 480]], extrapolate: true, pinch_f32: true, pinches: [{c: 700, w: 330, to: 397}], shift: -371}
+          mask: {inset: 2, soft: 5}
+      sims: {side: {kind: tube_cells, tube: side, n: 70, seed: 5, r: 21, smax: 1500, smin: -160, slen: 1376, warmup: 300,
+                    flow: 0.8, R: 0, sc: 0, dev_len: 0, dev_on: false}}
+      base: {type: plate, plate: A5}
+      elements:
+        - type: group
+          mask: {tube: side, R: 0, sc: 0}
+          children:
+            - {type: cells, sim: side, near: false, R: 0, sc: 0, dev_on: false}
+            - {type: cells, sim: side, near: true, R: 0, sc: 0, dev_on: false}
+      camera: {cx: "lerp(560, 860, eio(lt / T)) * F", cy: "371*F", zoom: 1.22, rot: 0}
+
+  # 4 starved muscle -> chest pain / heart attack (ischaemia tint pulsing with the heartbeat, red edge throb)
+  - id: s04_heart
+    type: stage2d
+    duration_s: 1
+    assets: *assets
+    params:
+      vars: {isch: "eio(lt / 1.8)"}
+      base: {type: plate, plate: A6}
+      elements:
+        - {type: region_tint, visible: "isch > 0", center: ["1120*F", "600*F"], radii: ["430*F", "280*F"],
+           amount: "isch * (0.75 + 0.15 * heartbeat(gt))", tint: [80, 28, 92]}
+      camera: {cx: "1060*F", cy: "430*F", zoom: "lerp(1.0, 1.08, eio(lt / T)) * (1 + 0.006 * heartbeat(gt))"}
+      post:
+        - {type: edge_flash, visible: "lt > T * 0.55", amount: "0.22 * heartbeat(gt) * eio((lt - T * 0.55) / 0.5)",
+           color: [170, 0, 10]}
+
+  # 5 angioplasty (label)
+  - id: s05_heart_label
+    type: stage2d
+    duration_s: 1
+    assets: *assets
+    params:
+      base: {type: plate, plate: A6}
+      elements:
+        - {type: region_tint, center: ["1120*F", "600*F"], radii: ["430*F", "280*F"],
+           amount: "1.0 * (0.75 + 0.15 * heartbeat(gt))", tint: [80, 28, 92]}
+      camera: {cx: "1060*F", cy: "430*F", zoom: "lerp(1.08, 1.15, eio(lt / T)) * (1 + 0.006 * heartbeat(gt))"}
+      post:
+        - {type: label, text: ANGIOPLASTY, x: 260, y: 210, target: ["1050*F", "370*F"], t0: 0.35, font: *lfont}
+
+  # 6 catheter into the wrist artery
+  - id: s06_wrist_in
+    type: stage2d
+    duration_s: 1
+    assets: *assets
+    params:
+      base: {type: plate, plate: A7}
+      elements:
+        - {type: path_stroke, id: wr, style: tube, width: 9, color: [205, 210, 220], hi: [255, 255, 255],
+           points: [[560, 170], [620, 280], [660, 362], [760, 325], [860, 272], [1000, 220], [1120, 184], [1250, 160], [1400, 130]],
+           k: "lerp(0.02, 1.0, eio(lt / (T * 0.9)))", veil: {x_gt: "660*F", amount: 0.25}}
+      camera: {cx: "820*F", cy: "330*F", zoom: "lerp(1.05, 1.12, eio(lt / T))"}
+      post:
+        - {type: label, text: CATHETER, x: 1250, y: 640, target_path: {id: wr, index: 3, need: 3}, t0: 0.9, font: *lfont}
+
+  # 7 threaded through the vessels (glowing route on a body map)
+  - id: s07_body
+    type: stage2d
+    duration_s: 1
+    assets: *assets
+    params:
+      base: {type: plate, plate: A8}
+      elements:
+        - {type: path_stroke, id: route, style: glow, width: 7, head: 16, glow: 10, glow_passes: 2,
+           points: [[204, 512], [330, 505], [460, 485], [600, 450], [700, 400], [764, 335], [840, 300], [910, 320], [960, 370], [984, 412]],
+           k: "eio(lt / (T * 0.95))"}
+      camera: {cx: "lerp(560 * F, 900 * F, eio(lt / (T * 0.95)))", cy: "lerp(430 * F, 380 * F, eio(lt / (T * 0.95)))",
+               zoom: "lerp(1.05, 1.35, eio(lt / T))"}
+
+  # 8 all the way to the blocked artery (POV behind the catheter tip)
+  - id: s08_pov
+    type: stage2d
+    duration_s: 1
+    assets: *assets
+    params:
+      sprites: *sprites
+      base: {<<: *frontbase, ri: 0}
+      camera: {cx: "680*F", cy: "345*F", zoom: "lerp(1.0, 1.75, eio(lt / T))"}
+      post:
+        - {type: sprite, src: cathtip, scale: 1.45, topleft: ["int(W / 2 - 704 * 1.45)", "int(H / 2 + 60 - 344 * 1.45 + 30 * (1 - eio(lt / T)))"]}
+
+  # 9 contrast dye injected through the catheter (jet of puffs)
+  - id: s09_nozzle
+    type: stage2d
+    duration_s: 1
+    assets: *assets
+    params:
+      sprites: *sprites
+      base: {type: plate, plate: A12}
+      elements:
+        - {type: jet, origin: ["880*F", "312*F"], dir: [0.86, -0.51], count: 60, t_start: 0.35, t_step: 0.07, life: 2.6,
+           dist: 320, decel: 1.5, jitter: 40, jit_freq: 7.1, size0: 70, size_rate: 420, size_k: 0.6, alpha0: 1.15, fade_s: 2.2,
+           blobs: [dye0, dye1, dye2, dye3, dye4, dye5]}
+      camera: {cx: "lerp(760, 860, eio(lt / T)) * F", cy: "330*F", zoom: "lerp(1.08, 1.2, eio(lt / T))"}
+
+  # 10 arteries light up on the X-ray (geodesic reveal from the root)
+  - id: s10_angio
+    type: stage2d
+    duration_s: 1
+    assets: *assets
+    params:
+      base: {type: geodesic_reveal, plate: A11, threshold: 150, work_size: [688, 384], seed_rule: {wy: 3, x: 150},
+             dilate: 7, inpaint_r: 5, front: "D * eout(lt / (T * 0.85)) * 1.05", soft: 12}
+      camera: {cx: "720*F", cy: "400*F", zoom: "lerp(1.0, 1.08, eio(lt / T))"}
+      grade: {sat: 1.0}
+
+  # 11 dye reveals the narrowing (dye front fills the lumen, thins at the throat)
+  - id: s11_dye
+    type: stage2d
+    duration_s: 1
+    assets: *assets
+    params:
+      sprites: *sprites
+      atlases: *atlases
+      tubes: *diagtubes
+      sims: {cells: {<<: *diagsim, seed: 2}}
+      vars: {R: 0, Rs: 0, flow: 1.0, crimp: 0, open: 0, wire_on: 0, wire_tip: 0, cath_on: 1, cath_tip: 55, dsc: 630, defl: 0}
+      base: *diagbase
+      elements:
+        - *far
+        - *device
+        - type: group
+          mask: {tube: art, R: "max(R, Rs)", sc: 630}
+          children:
+            - *nearcells
+            - {type: tube_fill, tube: art, seed: 5240, count: 240, s0: 60, length: 1300, s_max: 1200, speed: 300,
+               front: "60 + lt * 430", inset: 8, min_w: 30, size_clamp: [14, 170], size_k: 0.45, fade_front: 150,
+               fade_start: 90, alpha: 0.55, blobs: [dye0, dye1, dye2, dye3, dye4, dye5]}
+      camera: {cx: "735*F - 60", cy: "354*F + 40", zoom: "lerp(1.04, 1.1, eio(lt / T))", rot: 0}
+
+  # 12 a guide wire is pushed across the blockage
+  - id: s12_wire
+    type: stage2d
+    duration_s: 1
+    assets: *assets
+    params:
+      sprites: *sprites
+      atlases: *atlases
+      tubes: *diagtubes
+      sims: {cells: {<<: *diagsim, seed: 3}}
+      vars: {R: 0, Rs: 0, flow: 1.0, crimp: 0, open: 0, wire_on: 1, wire_tip: "lerp(55, 1150, eio(lt / (T * 0.95)))",
+             cath_on: 1, cath_tip: 55, dsc: 630, defl: 0}
+      base: *diagbase
+      elements: *diagels
+      camera: {cx: "(150 + clamp(wire_tip, 380, 860) * 0.9220442) * F", cy: "(600 + clamp(wire_tip, 380, 860) * -0.3870846) * F",
+               zoom: 1.18, rot: -0.5}
+
+  # 13 balloon catheter with the crimped stent (macro, rack focus, foreground cells)
+  - id: s13_macro
+    type: stage2d
+    duration_s: 1
+    assets: *assets
+    params:
+      sprites: *sprites
+      atlases: *atlases
+      base: {type: plate, plate: macro_bg}
+      camera: {cx: "680*F + lt * 40", cy: "410*F", zoom: 1.12}
+      post:
+        - {type: sprite, src: crimp_tight, width: "int(W * 1.9)", rot: "-6 + lt * 0.5", blur: "max(0.0, 6 * (1 - eio(lt / 0.8)))",
+           blur_min: 0.3, shadow: {color: [40, 0, 0], alpha: 0.45, blur: 20, dx: 16, dy: 30},
+           topleft: ["int(-int(W * 1.9) * 0.36 + lt * 60)", "int(H * 0.55 - sh / 2)"]}
+        - {type: flyby, count: 3, size: 420, rot_step: 7, ph_speed: 1.0, bright: 0.9, blur: 20, speed: 480, x_step: 820,
+           period: 2700, x_off: 350, y0: 170, y_step: 360}
+
+  # 14 the stent itself (product shot + label)
+  - id: s14_product
+    type: stage2d
+    duration_s: 1
+    assets: *assets
+    params:
+      base: {type: plate, plate: A13}
+      camera: {cx: "lerp(940, 1000, eio(lt / T)) * F", cy: "400*F", zoom: "lerp(1.04, 1.14, eio(lt / T))", rot: "lerp(-1.0, 1.0, lt / T)"}
+      post:
+        - {type: label, text: STENT, x: 520, y: 170, target: ["1000*F", "300*F"], t0: 0.3, font: *lfont}
+
+  # 15 in position, the balloon is inflated (device slides in crimped, then starts to open)
+  - id: s15_arrive
+    type: stage2d
+    duration_s: 1
+    assets: *assets
+    params:
+      sprites: *sprites
+      atlases: *atlases
+      tubes: *diagtubes
+      sims: {cells: {<<: *diagsim, seed: 4}}
+      vars: {ta: "0.66 * T", pre: "lt < ta", R: "0 if pre else lerp(16, 32, eio((lt - ta) / (T - ta)))", Rs: "0 if pre else R + 2",
+             flow: 1.0, crimp: pre, open: "not pre", wire_on: 1, wire_tip: 1150, cath_on: 0, cath_tip: 0,
+             dsc: "lerp(630 - 760, 630, eio(lt / ta)) if pre else 630", defl: 0}
+      base: *diagbase
+      elements: *diagels
+      camera: {cx: "(150 + lerp(dsc, 630, 0.55) * 0.9220442) * F", cy: "(600 + lerp(dsc, 630, 0.55) * -0.3870846) * F",
+               zoom: "lerp(1.08, 1.16, eio(lt / T))", rot: 0}
+
+  # 16 pushing the plaque back (front-on: the lumen opens radially around the balloon)
+  - id: s16_front_inflate
+    type: stage2d
+    duration_s: 1
+    assets: *assets
+    params:
+      sprites: *sprites
+      vars: {k: "eio(lt / T)", br: "lerp(118, 250, k) * F"}
+      base: {<<: *frontbase, ri: "br + 6 * F"}
+      elements:
+        - {type: sprite, visible: "br + 6 * F > 200 * F", src: tin, radius: "br + 6 * F - 4", src_radius: 566, center: ["680*F", "345*F"]}
+        - {type: sprite, visible: "br > 2", src: balloon_front, radius: br, src_radius: 380, alpha: 1.0, center: ["680*F", "345*F"]}
+      camera: {cx: "680*F", cy: "345*F", zoom: "lerp(1.02, 1.08, k)"}
+
+  # 17 the stent expands with the balloon
+  - id: s17_expand
+    type: stage2d
+    duration_s: 1
+    assets: *assets
+    params:
+      sprites: *sprites
+      atlases: *atlases
+      tubes: *diagtubes
+      sims: {cells: {<<: *diagsim, seed: 5}}
+      vars: {R: "lerp(52, 72, eio(lt / (0.7 * T)))", Rs: "min(74, R + 2)", flow: 1.0, crimp: 0, open: 1, wire_on: 1,
+             wire_tip: 1150, cath_on: 0, cath_tip: 0, dsc: 630, defl: 0}
+      base: *diagbase
+      elements: *diagels
+      camera: {cx: "735*F", cy: "354*F", zoom: "lerp(1.45, 1.52, eio(lt / T))", rot: "lerp(0.6, -0.4, lt / T)"}
+
+  # 18 struts press into the wall (band warp of the macro plate)
+  - id: s18_struts
+    type: stage2d
+    duration_s: 1
+    assets: *assets
+    params:
+      vars: {k: "eio(lt / (T * 0.8))"}
+      base: {type: band_warp, plate: A14, center: 470, width: 170, amount: "16 * F * k"}
+      camera: {cx: "lerp(650, 720, k) * F", cy: "420*F", zoom: "lerp(1.06, 1.18, eio(lt / T))"}
+
+  # 19 balloon deflated (wrinkles) and pulled back, stent stays
+  - id: s19_deflate
+    type: stage2d
+    duration_s: 1
+    assets: *assets
+    params:
+      sprites: *sprites
+      atlases: *atlases
+      tubes: *diagtubes
+      sims: {cells: {<<: *diagsim, seed: 6}}
+      vars: {pre: "lt < 0.9", kk: "0 if pre else eio((lt - 0.9) / (T - 0.9))", R: "lerp(72, 15, eio(lt / 0.9)) if pre else 15",
+             Rs: 74, flow: 1.0, crimp: 0, open: 1, wire_on: 1, wire_tip: "1150 if pre else lerp(1150, -100, kk)",
+             cath_on: 0, cath_tip: 0, dsc: "630 if pre else lerp(630, 630 - 1150, kk)", defl: 1}
+      base: *diagbase
+      elements: *diagels
+      camera: {cx: "735*F - 60 * eio(lt / T)", cy: "354*F + 30 * eio(lt / T)",
+               zoom: "lerp(1.42, 1.08, eio((lt - 0.6) / (T - 0.6)))", rot: 0.4}
+
+  # 20 the stent stays in place (front-on: balloon shrinks away from the ring, flow returns)
+  - id: s20_front_deflate
+    type: stage2d
+    duration_s: 1
+    assets: *assets
+    params:
+      sprites: *sprites
+      atlases: *atlases
+      sims: {fd: {kind: tunnel, n: 30, seed: 21, speed: 0.05, warmup: 200}}
+      vars: {k: "eio(lt / (T * 0.8))", br: "lerp(300, 40, k) * F"}
+      base: {<<: *frontbase, ri: "305*F"}
+      elements:
+        - {type: sprite, src: tin, radius: "305 * F - 4", src_radius: 566, center: ["680*F", "345*F"]}
+        - {type: tunnel, visible: "k > 0.5", sim: fd, vp: ["680*F", "345*F"], R0: "300*F", cell: 110, frac: "0.85 * clamp((k - 0.5) * 3)"}
+        - {type: sprite, src: ring_front, radius: "300*F", src_radius: 345, center: ["680*F", "345*F"]}
+        - {type: sprite, visible: "br > 2", src: balloon_front, radius: br, src_radius: 380, alpha: "1 - 0.6 * k", center: ["680*F", "345*F"]}
+      camera: {cx: "680*F", cy: "345*F", zoom: 1.04}
+
+  # 21 drug-coated struts release medicine
+  - id: s21_drug
+    type: stage2d
+    duration_s: 1
+    assets: *assets
+    params:
+      base: {type: plate, plate: A15}
+      elements:
+        - {type: emit_pixels, count: 260, seed: 4, min_bright: 200, max_chroma: 28, life: 2.2, speed: 70, flatten: 0.6, sink: 25,
+           r0: 5, r_grow: 3, color: [150, 210, 255], glow: 4}
+      camera: {cx: "lerp(640, 760, eio(lt / T)) * F", cy: "384*F", zoom: 1.12}
+
+  # 22 inside the stent, steady flow
+  - id: s22_tunnel_stent
+    type: stage2d
+    duration_s: 1
+    assets: *assets
+    params:
+      sprites: *sprites
+      atlases: *atlases
+      sims: {ts: {kind: tunnel, n: 50, seed: 31, speed: 0.035, warmup: 200}}
+      base: {type: plate, plate: tunnel_stent}
+      elements:
+        - {type: tunnel, sim: ts, vp: ["690*F", "372*F"], R0: "520*F", cell: 120, frac: 0.72}
+      camera: {cx: "690*F + 15 * sin(lt * 0.7)", cy: "372*F", zoom: "lerp(1.0, 1.12, eio(lt / T))", rot: "1.5 * sin(lt * 0.4)"}
+
+  # 23 catheter and wire removed
+  - id: s23_wrist_out
+    type: stage2d
+    duration_s: 1
+    assets: *assets
+    params:
+      base: {type: plate, plate: A7}
+      elements:
+        - {type: path_stroke, id: wr, style: tube, width: 9, color: [205, 210, 220], hi: [255, 255, 255],
+           points: [[560, 170], [620, 280], [660, 362], [760, 325], [860, 272], [1000, 220], [1120, 184], [1250, 160], [1400, 130]],
+           k: "lerp(1.0, 0.0, eio(lt / (T * 0.95)))", veil: {x_gt: "660*F", amount: 0.25}}
+      camera: {cx: "820*F", cy: "330*F", zoom: "lerp(1.05, 1.12, eio(lt / T))"}
+
+  # 24 entry point sealed with pressure (gauze lands, presses, relaxes)
+  - id: s24_gauze
+    type: stage2d
+    duration_s: 1
+    assets: *assets
+    params:
+      sprites: *sprites
+      vars: {k: "eout((lt - 0.2) / 0.8)", press: "eio((lt - 1.0) / 0.5) * (1 - 0.3 * eio((lt - 1.8) / 0.6))",
+             gw: "int(560 * F * (1.25 - 0.25 * k) * (1 + 0.03 * press))"}
+      base: {type: plate, plate: A16}
+      elements:
+        - {type: sprite, visible: "k > 0", src: gauze, size: [gw, "int(w * ih / iw * (1 - 0.07 * press))"],
+           shadow: {color: [30, 20, 20], alpha: "0.4 * k", blur: "25 * (1.5 - k)", topleft: ["int(686*F - sw / 2 + 30)", "int(382*F - sh / 2 + 40)"]},
+           topleft: ["int(686*F - sw / 2)", "int(lerp(-500 * F, 382*F - sh / 2, k))"]}
+      camera: {cx: "686*F", cy: "382*F", zoom: "lerp(1.05, 1.12, eio(lt / T))"}
+
+  # 25 thirty minutes to an hour (count-up)
+  - id: s25_front_open
+    type: stage2d
+    duration_s: 1
+    assets: *assets
+    params:
+      sprites: *sprites
+      atlases: *atlases
+      sims: {fo: {kind: tunnel, n: 36, seed: 23, speed: 0.06, warmup: 200}}
+      base: {<<: *frontbase, ri: "305*F"}
+      elements:
+        - {type: sprite, src: tin, radius: "305 * F - 4", src_radius: 566, center: ["680*F", "345*F"]}
+        - {type: tunnel, sim: fo, vp: ["680*F", "345*F"], R0: "300*F", cell: 110, frac: 0.85}
+        - {type: sprite, src: ring_front, radius: "300*F", src_radius: 345, center: ["680*F", "345*F"]}
+      camera: {cx: "680*F", cy: "345*F", zoom: "lerp(1.3, 1.0, eio(lt / T))"}
+      post:
+        - {type: counter, t0: 0.5, dur: 0.8, from: 0, to: 30, final_t: 2.3, final_text: "30–60", sub: MINUTES,
+           pos: [120, 760], sub_pos: [124, 900], font_big: *bfont, font_small: *lfont}
+
+  # 26 blood flows freely again (fast fly-through)
+  - id: s26_tunnel_fast
+    type: stage2d
+    duration_s: 1
+    assets: *assets
+    params:
+      sprites: *sprites
+      atlases: *atlases
+      sims: {ts: {kind: tunnel, n: 50, seed: 37, speed: 0.11, warmup: 200}}
+      base: {type: plate, plate: tunnel_stent}
+      elements:
+        - {type: tunnel, sim: ts, vp: ["690*F", "372*F"], R0: "520*F", cell: 120, frac: 0.72}
+      camera: {cx: "690*F + 15 * sin(lt * 0.7)", cy: "372*F", zoom: "lerp(1.0, 1.32, eio(lt / T))", rot: "1.5 * sin(lt * 0.4)"}
+
+  # 27 the stent holds it open, permanently (even flow, no queue)
+  - id: s27_final_diag
+    type: stage2d
+    duration_s: 1
+    assets: *assets
+    params:
+      sprites: *sprites
+      atlases: *atlases
+      tubes: *diagtubes
+      sims: {cells: {<<: *diagsim, seed: 7}}
+      vars: {R: 0, Rs: 74, flow: 1.6, crimp: 0, open: 0, wire_on: 0, wire_tip: 0, cath_on: 0, cath_tip: 0, dsc: 630, defl: 0}
+      base: *diagbase
+      elements: *diagels
+      camera: {cx: "735*F + 40", cy: "354*F - 20", zoom: "lerp(1.06, 1.22, eio(lt / T))", rot: "lerp(-0.5, 0.5, lt / T)"}
+
+  # 28 blood-thinning medicine (molecules drift, spotlight, label)
+  - id: s28_thinner
+    type: stage2d
+    duration_s: 1
+    assets: *assets
+    params:
+      sprites: *sprites
+      atlases: *atlases
+      base: {type: plate, plate: A18}
+      elements:
+        - {type: drift, count: 26, sprites: [mol44, mol60, mol80], x_range: [0, 1376], y_range: [80, 700], seed_offsets: [0, 99, 7],
+           speed: 40, bob: 18, spin: 30, wrap: 1376}
+        - {type: flyby, count: 2, size: 520, rot_step: 9, ph_speed: 0.8, bright: 0.85, blur: 24, speed: 300, x_step: 1400,
+           period: 2600, x_off: 250, y0: 250, y_step: 650}
+      camera: {cx: "700*F", cy: "380*F", zoom: "lerp(1.04, 1.12, eio(lt / T))"}
+      post:
+        - {type: spot, target: ["760*F", "300*F"], r0: 110, soft: 120, amount: "0.4 * eio((lt - 0.4) / 0.6)"}
+        - {type: sprite, src: mol80, size: [96, 96], resample: default, center: ["760*F", "300*F"], project: true}
+        - {type: label, text: BLOOD-THINNING MEDICINE, x: 160, y: 170, target: ["760*F", "300*F"], t0: 0.6, font: *lfont}
+
+  # 29 home within a day (healthy heart with the stent, slow pull-out with a heartbeat)
+  - id: s29_end
+    type: stage2d
+    duration_s: 1
+    assets: *assets
+    params:
+      base: {type: plate, plate: A6b, rgba: false}
+      camera: {cx: "lerp(1000, 700, eio(lt / T)) * F", cy: "lerp(300, 384, eio(lt / T)) * F",
+               zoom: "lerp(1.2, 1.0, eio(lt / T)) * (1 + 0.007 * heartbeat(gt))"}

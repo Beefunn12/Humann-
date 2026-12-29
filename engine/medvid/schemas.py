@@ -47,6 +47,11 @@ class Shot(BaseModel):
     camera: Camera = Camera()
     overlays: list[Overlay] = []
     grade: dict[str, Any] = {}
+    # exact cut clock (set by prep): cut time, sub-frame offset of the first frame, cut-to-cut span, first video frame
+    start_s: float | None = None
+    phase_s: float | None = None
+    span_s: float | None = None
+    frame0: int | None = None
 
     @field_validator("id")
     @classmethod

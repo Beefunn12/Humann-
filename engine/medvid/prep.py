@@ -24,12 +24,52 @@ def _word_time(sent: dict, word: str, nth: int = 1):
     raise ValueError(f"word '{word}' not found in sentence {sent['id']}: {sent['text']}")
 
 
-def resolve(raw: dict, vo: dict | None, cut_lead: float = 0.25, tail_s: float = 1.2) -> dict:
+def segment_timeline(seg: dict, n_shots: int, fps: int, base_dir: str = "."):
+    """VO-segment timeline (one pre-recorded voice segment per shot): segment k starts after a lead-in, each
+    segment is followed by a short gap (shorter after a comma), the picture cuts `picture_lead_frames` before its
+    segment, the video holds `tail_s` after the last one. Returns exact cuts and the frames of each shot, assigning
+    video frame f to the shot whose [cut_i, cut_i+1) contains f/fps (so shard renders match a sequential render)."""
+    durs = seg["durs"] if isinstance(seg["durs"], list) else json.load(open(os.path.join(base_dir, seg["durs"])))
+    texts = seg.get("texts", [])
+    if isinstance(texts, str):
+        texts = [line.strip() for line in open(os.path.join(base_dir, texts)) if line.strip()]
+    if len(durs) != n_shots:
+        raise ValueError(f"{len(durs)} voice segments but {n_shots} shots")
+    t, starts = float(seg.get("lead_in_s", 0.45)), []
+    for i, d in enumerate(durs):
+        starts.append(t)
+        comma = i < len(texts) and texts[i].endswith(",")
+        t += d + (float(seg.get("gap_comma_s", 0.10)) if comma else float(seg.get("gap_s", 0.24)))
+    end = t + float(seg.get("tail_s", 2.6))
+    nf = int(end * fps)
+    cuts = [0.0] + [s - int(seg.get("picture_lead_frames", 2)) / fps for s in starts[1:]] + [end]
+    first, count = [None] * n_shots, [0] * n_shots
+    for f in range(nf):
+        tt = f / fps
+        i = next((j for j in range(len(cuts) - 1) if cuts[j] <= tt < cuts[j + 1]), len(cuts) - 2)
+        if first[i] is None:
+            first[i] = f
+        count[i] += 1
+    return {"starts": starts, "cuts": cuts, "end": end, "frames": nf, "first": first, "count": count}
+
+
+def resolve(raw: dict, vo: dict | None, cut_lead: float = 0.25, tail_s: float = 1.2, base_dir: str = ".") -> dict:
     v = copy.deepcopy(raw)
     shots = v["shots"]
     sents = {s["id"]: s for s in (vo or {}).get("sentences", [])}
+    seg = v.get("audio", {}).get("segments")
+    fps = int(v.get("target", {}).get("fps", 30))
     # 1) durations from the voice
-    if sents:
+    if seg:
+        tl = segment_timeline(seg, len(shots), fps, base_dir)
+        for i, s in enumerate(shots):
+            c0, c1 = tl["cuts"][i], tl["cuts"][i + 1]
+            s["duration_s"] = tl["count"][i] / fps
+            s["_start"] = c0
+            s["start_s"], s["span_s"], s["frame0"] = c0, c1 - c0, tl["first"][i]
+            s["phase_s"] = tl["first"][i] / fps - c0
+        v.setdefault("look", {})["end_s"] = tl["end"]
+    elif sents:
         starts = []
         for s in shots:
             sid = s.get("sentence") or s.get("params", {}).get("sentence")
@@ -80,7 +120,9 @@ def resolve(raw: dict, vo: dict | None, cut_lead: float = 0.25, tail_s: float = 
             else:
                 e["t"] = round(s["_start"] + float(e.pop("at", 0.0)), 3)
     for s in shots:
-        s.pop("_start", None)
+        st = s.pop("_start", None)
+        if st is not None and s.get("start_s") is None:
+            s["start_s"], s["frame0"] = st, int(round(st * fps))
     if vo:
         v.setdefault("audio", {})["vo_wav"] = "prep/vo.wav"
     return v
@@ -119,7 +161,7 @@ def prep(video_path: str, models_dir: str = "build/models", no_tts: bool = False
         write_srt(vo, os.path.join(pd, "captions.srt"))
     elif os.path.exists(os.path.join(pd, "vo.json")):
         vo = json.load(open(os.path.join(pd, "vo.json")))
-    res = resolve(raw, vo, float(audio.get("cut_lead_s", 0.25)), float(audio.get("tail_s", 1.2)))
+    res = resolve(raw, vo, float(audio.get("cut_lead_s", 0.25)), float(audio.get("tail_s", 1.2)), base)
     out = video_path[:-5] + ".resolved.yaml" if video_path.endswith(".yaml") else video_path + ".resolved.yaml"
     with open(out, "w") as f:
         yaml.safe_dump(res, f, sort_keys=False, allow_unicode=True)

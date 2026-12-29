@@ -36,6 +36,13 @@ def lint(video) -> list[str]:
             for name in [v for L in pr.get("layers", []) for v in (L.get("motion", {}) or {}).values() if isinstance(v, str)]:
                 if name not in s.drivers and not str(name).startswith(("layer:",)) and name not in pr.get("tubes", {}):
                     errs.append(f"{s.id}: driver '{name}' is used but not defined")
+        if s.type == "stage2d":  # same HARD RULE: something must move besides the camera
+            pr = s.params or {}
+            cam = " ".join(str(v) for v in (pr.get("camera") or {}).values())
+            moving = bool(pr.get("elements")) or bool(pr.get("post")) or (pr.get("base") or {}).get("type", "plate") != "plate" \
+                or "heartbeat" in cam
+            if not moving:
+                errs.append(f"{s.id}: stage2d shot has no moving subject (needs an element, a driven base or a pulse)")
         if s.duration_s > 5 and not s.drivers and not s.overlays and s.camera.move == "static":
             errs.append(f"{s.id}: >5 s with no event, driver or camera move (rule E2)")
     return errs

@@ -15,6 +15,7 @@ BUILTIN = {
     "card": "medvid.plugins.shots.card:Card",
     "scene3d": "medvid.plugins.shots.scene3d:Scene3DShot",
     "layers2d": "medvid.plugins.shots.layers2d:Layers2D",
+    "stage2d": "medvid.plugins.shots.stage2d:Stage2D",
 }
 
 
