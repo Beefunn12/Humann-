@@ -1,0 +1,16 @@
+{
+ "subj": 0.6386,
+ "area": 0.0867,
+ "win_subj": 0.2348,
+ "win_area": 0.0653,
+ "calibrated_on": [
+  "s01_hook",
+  "s03_side",
+  "s08_pov",
+  "s11_dye"
+ ],
+ "factor": 0.5,
+ "percentile": 20,
+ "exempt": [],
+ "source": "motion-calibrate run 52570741935 on release render-stent-v5-52563233279; v5 plate+tint shots s04_heart 0.10, s05 0.27, s29_end 0.14 fall below (intended)"
+}
