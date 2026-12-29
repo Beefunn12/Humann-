@@ -1,0 +1,40 @@
+# humann-toolbox: everything a medvid render machine needs, pinned. Built by .github/workflows/toolbox.yml.
+# No Blender, no Hugging Face: every binary/model comes from PyPI, Debian or a GitHub release (sha256-checked).
+FROM python:3.11-slim-bookworm
+LABEL org.opencontainers.image.source="https://github.com/Beefunn12/Humann-" \
+      org.opencontainers.image.description="medvid render toolbox: ffmpeg, Mitsuba 3 + OIDN, sims, Kokoro TTS, audio" \
+      org.opencontainers.image.licenses="MIT"
+ARG FFMPEG_URL=https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-12-28-13-27/ffmpeg-n8.1.4-54-gc9f829d653-linux64-gpl-8.1.tar.xz
+ARG FFMPEG_SHA=36c52e9476011fc7488035ac39f7586d8214e2a33df3d25737075cad9927f339
+ARG OIDN_URL=https://github.com/RenderKit/oidn/releases/download/v2.5.1/oidn-2.5.1.x86_64.linux.tar.gz
+ARG OIDN_SHA=743c3e2aff8c220d5d70fe6cb970fb3d36f2702d2693c61d1d148e404cf37cd6
+ARG GH_URL=https://github.com/cli/cli/releases/download/v2.108.0/gh_2.108.0_linux_amd64.tar.gz
+ARG GH_SHA=09e70fd99387e52be0194131aafbac111d3404970ccc0a936f77654bba5f691e
+ARG KOKORO_REL=https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0
+ARG KOKORO_SHA=7d5df8ecf7d4b1878015a32686053fd0eebe2bc377234608764cc0ef3636a6c5
+ARG VOICES_SHA=bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d
+ENV DEBIAN_FRONTEND=noninteractive PIP_NO_CACHE_DIR=1 PYTHONUNBUFFERED=1 \
+    DRJIT_LIBLLVM_PATH=/usr/lib/x86_64-linux-gnu/libLLVM-15.so.1 \
+    MEDVID_KOKORO_DIR=/opt/models/kokoro OIDN_DENOISE=/opt/oidn/bin/oidnDenoise \
+    PATH=/opt/ffmpeg/bin:/opt/oidn/bin:/opt/gh/bin:$PATH
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      git curl ca-certificates xz-utils jq zstd zip unzip libllvm15 libgl1 libegl1 libgomp1 \
+      libfontconfig1 libxrender1 libsndfile1 espeak-ng fonts-dejavu-core \
+    && rm -rf /var/lib/apt/lists/*
+RUN set -eu; cd /tmp \
+ && curl -fsSL -o ff.tar.xz "$FFMPEG_URL" && echo "$FFMPEG_SHA  ff.tar.xz" | sha256sum -c - \
+ && mkdir -p /opt/ffmpeg && tar -xf ff.tar.xz -C /opt/ffmpeg --strip-components=1 && rm ff.tar.xz \
+ && curl -fsSL -o oidn.tgz "$OIDN_URL" && echo "$OIDN_SHA  oidn.tgz" | sha256sum -c - \
+ && mkdir -p /opt/oidn && tar -xzf oidn.tgz -C /opt/oidn --strip-components=1 && rm oidn.tgz \
+ && curl -fsSL -o gh.tgz "$GH_URL" && echo "$GH_SHA  gh.tgz" | sha256sum -c - \
+ && mkdir -p /opt/gh && tar -xzf gh.tgz -C /opt/gh --strip-components=1 && rm gh.tgz \
+ && mkdir -p /opt/models/kokoro && cd /opt/models/kokoro \
+ && curl -fsSL -o kokoro-v1.0.onnx "$KOKORO_REL/kokoro-v1.0.onnx" && echo "$KOKORO_SHA  kokoro-v1.0.onnx" | sha256sum -c - \
+ && curl -fsSL -o voices-v1.0.bin "$KOKORO_REL/voices-v1.0.bin" && echo "$VOICES_SHA  voices-v1.0.bin" | sha256sum -c -
+COPY docker/toolbox/requirements.txt /opt/toolbox/requirements.txt
+RUN pip install --upgrade pip && pip install -r /opt/toolbox/requirements.txt
+COPY engine /opt/medvid-src/engine
+RUN pip install "/opt/medvid-src/engine[otio,tts,render3d]" && pip freeze > /opt/toolbox/freeze.txt
+COPY docker/toolbox/selftest.py /opt/toolbox/selftest.py
+RUN python /opt/toolbox/selftest.py --quick && touch /opt/toolbox/READY
+WORKDIR /work

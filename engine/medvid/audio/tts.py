@@ -11,6 +11,9 @@ SR = 24000
 
 
 def fetch_models(dest: str) -> dict:
+    baked = os.environ.get("MEDVID_KOKORO_DIR")  # toolbox image ships the sha-checked models here
+    if baked and all(os.path.exists(os.path.join(baked, n)) for n in FILES):
+        dest = baked
     os.makedirs(dest, exist_ok=True)
     paths = {}
     for name, sha in FILES.items():

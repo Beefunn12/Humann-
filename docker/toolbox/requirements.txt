@@ -1,0 +1,21 @@
+# Pinned toolbox Python deps (py3.11). Full resolved list is written to /opt/toolbox/freeze.txt in the image.
+numpy==2.2.6
+scipy==1.15.3
+opencv-python-headless==4.12.0.88
+pillow==11.3.0
+skia-python==144.1
+mitsuba==3.10.0
+trimesh==4.8.3
+scikit-image==0.25.2
+pyvista==0.46.4
+taichi==1.7.4
+opensimplex==0.4.5.1
+kokoro-onnx==0.4.9
+soundfile==0.13.1
+librosa==0.11.0
+pyloudnorm==0.1.1
+opentimelineio==0.17.0
+pydantic==2.11.7
+pyyaml==6.0.2
+pytest==8.4.1
+ruff==0.12.7
