@@ -89,7 +89,8 @@ jobs:
             done <<< "$SENTENCES"
             grep -i -m3 "backend\|engine" out/voicestudio/voicestudio_${eng}_1.headers 2>/dev/null || true
             docker logs vs > out/voicestudio/server_$eng.log 2>&1 || true
-            if [ $ok -ge 5 ]; then done_ok=1; echo "engine=$eng" > out/voicestudio/winner.txt; break; fi
+            echo "{\"engine\": \"$eng\", \"ok\": $ok, \"of\": $n}" >> out/voicestudio/engine_summary.jsonl
+            if [ $ok -ge 5 ]; then done_ok=1; echo "engine=$eng" >> out/voicestudio/winner.txt; fi   # no break: try every listed engine
           done
           [ $done_ok = 1 ] || echo "VoiceStudio could not synthesize headlessly after $tries tries" | tee out/voicestudio/FAILED.txt
           cat out/voicestudio/attempts.json
