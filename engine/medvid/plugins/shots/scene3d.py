@@ -82,8 +82,11 @@ class Scene3DShot(ShotPlugin):
         self._pfm(c, color)
         cmd = [exe, "--hdr", c, "-o", o]
         if albedo is not None and os.environ.get("MEDVID_OIDN_AUX", "1") == "1":
-            self._pfm(a, np.clip(albedo, 0, 1)); self._pfm(n, normal)
-            cmd = [exe, "--hdr", c, "--alb", a, "--nrm", n, "-o", o]
+            # albedo guide only: the normal AOV lacks normal-map detail, so OIDN would smooth that detail away
+            self._pfm(a, np.clip(albedo, 0, 1))
+            cmd = [exe, "--hdr", c, "--alb", a, "-o", o]
+            if self.P.get("quality", {}).get("oidn_normals", False):
+                self._pfm(n, normal); cmd[-2:-2] = ["--nrm", n]
         try:
             if os.path.exists(o):
                 os.remove(o)

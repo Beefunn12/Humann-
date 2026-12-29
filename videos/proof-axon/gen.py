@@ -22,7 +22,7 @@ scene = {
                {"pos": [0, -6, 3], "look": [0, 0, 0], "size": [60, 4], "color": [0.5, 0.3, 0.8], "power": 0.5},
                # narrow strip above-front: a crisp wet highlight line along the top of the fibres
                {"pos": [4, 5, 9], "look": [4, 0, 0], "size": [70, 0.5], "color": [1.0, 0.95, 0.9], "power": 14.0}],
-    "camera": {"aperture": 0.1, "focus": {"mode": "signal", "signal": "impulse", "lag_s": 0.3},
+    "camera": {"aperture": 0.06, "focus": {"mode": "curve_at_look", "curve": "axon", "signal": "impulse"},
                "keys": [{"t": 0, "pos": [-13.5, 1.6, 6.6], "look": [-8.6, -0.2, 0.0], "fov": 40},
                         {"t": 3, "pos": [-4.8, 1.0, 6.2], "look": [0.0, -0.1, 0.0], "fov": 38},
                         {"t": 6.5, "pos": [7.0, 0.5, 5.8], "look": [11.8, 0.1, 0.0], "fov": 36},
@@ -30,9 +30,9 @@ scene = {
     "materials": {
         "myelin": {"type": "sss", "ior": 1.42, "roughness": 0.07, "albedo": [0.996, 0.988, 0.955], "density": 5.0, "g": 0.0,
                    "fallback_color": [0.86, 0.8, 0.66], "clearcoat": 1.0, "roughness_wet": 0.18,
-                   "detail": {"pattern": "lamellae", "strength": 0.22, "tile_units": 0.45, "tile_around": 10}},
+                   "detail": {"pattern": "lamellae", "strength": 0.45, "tile_units": 0.6, "tile_around": 8}},
         "core": {"type": "wet", "color": [0.5, 0.2, 0.42], "roughness": 0.3, "clearcoat": 1.0, "sheen": 0.3,
-                 "detail": {"pattern": "pebble", "strength": 0.25, "tile_units": 0.35, "tile_around": 5}},
+                 "detail": {"pattern": "pebble", "strength": 0.4, "tile_units": 0.35, "tile_around": 5}},
         "myelin_far": {"type": "wet", "color": [0.7, 0.62, 0.5], "roughness": 0.25, "clearcoat": 0.8,
                        "detail": {"pattern": "lamellae", "strength": 0.2, "tile_units": 0.45, "tile_around": 10}},
         "core_far": {"type": "wet", "color": [0.35, 0.15, 0.3], "roughness": 0.35, "clearcoat": 0.8},
@@ -51,7 +51,7 @@ scene = {
         {"kind": "tube", "id": "axon_core", "curve": "axon", "radius": 0.3, "material": "core", "sheath": "axon_myelin",
          "emission_from": "impulse", "emission": {"color": [0.25, 0.65, 1.0], "strength": 5.0}, "bulge": 0.12,
          "noise": {"amp": 0.04, "freq": 2.5, "speed": 0.3, "fine_amp": 0.015}},
-        {"kind": "channels", "sheath": "axon_myelin", "signal": "impulse", "per_node": 14, "core_radius": 0.3,
+        {"kind": "channels", "sheath": "axon_myelin", "signal": "impulse", "per_node": 10, "core_radius": 0.3,
          "material": "protein", "size": 1.0, "lumpy": 0.45},
         {"kind": "ions", "id": "ions", "sheath": "axon_myelin", "signal": "impulse", "species": [
             {"name": "Na+", "material": "ion_na", "direction": "in", "per_node": 22, "radius": 0.02, "radial": [0.15, 0.8],

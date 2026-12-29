@@ -96,6 +96,19 @@ class Scene3D:
             pts = [curve.point(sig.focus_s(t - lag * q / 4)) for q in range(5)]
             fp = np.mean(pts, 0)
             dist = float(np.dot(fp - pos, dirn))
+        elif f.get("mode") == "curve_at_look":  # focus on the subject curve where the camera is aiming
+            curve = self.curves[f["curve"]]
+            v = curve.P - pos
+            along = v @ dirn
+            perp = np.linalg.norm(v - along[:, None] * dirn, axis=1)
+            i = int(np.argmin(perp + 1e3 * (along < 0)))
+            dist = float(along[i])
+            if f.get("signal"):  # rack toward the impulse when it is close to frame centre
+                sig = self.signals[f["signal"]]
+                fp = self.curves[sig.spec["curve"]].point(sig.focus_s(t))
+                ds = float(np.dot(fp - pos, dirn))
+                w = float(np.exp(-0.5 * (np.linalg.norm((fp - pos) - ds * dirn) / 1.5) ** 2))
+                dist = dist * (1 - w) + ds * w
         elif f.get("mode") == "distance":
             dist = float(f["value"])
         else:
@@ -369,7 +382,7 @@ class Scene3D:
                 continue
             act = sig.node_act(k, t) if sig else 0.0
             sz = float(o.get("size", 1.0))
-            parts = [torus_on(P[j], nrm[j], 0.045 * sz * (1 + 0.45 * act), 0.024 * sz, seed=k * 100 + j, t=t,
+            parts = [torus_on(P[j], nrm[j], 0.045 * sz * (1 + 0.45 * act), 0.03 * sz, seed=k * 100 + j, t=t,
                               amp=float(o.get("lumpy", 0.25)))
                      for j in range(len(P))]
             add(f"chan{k}", *merge(parts), o["material"])
