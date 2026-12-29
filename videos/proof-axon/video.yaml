@@ -46,12 +46,7 @@ shots:
       look: [4, 0, 0]
       size: [70, 0.5]
       color: [1.0, 0.95, 0.9]
-      power: 28.0
-    - pos: [4, -4, 9]
-      look: [4, 0, 0]
-      size: [70, 0.4]
-      color: [0.75, 0.88, 1.0]
-      power: 12.0
+      power: 14.0
     camera:
       aperture: 0.06
       focus: {mode: curve_at_look, curve: axon, signal: impulse}
@@ -76,26 +71,21 @@ shots:
       myelin:
         type: sss
         ior: 1.42
-        roughness: 0.05
-        albedo: [0.997, 0.99, 0.958]
-        density: 14.0
+        roughness: 0.07
+        albedo: [0.996, 0.988, 0.955]
+        density: 5.0
         g: 0.0
-        roughness_var: {min: 0.02, max: 0.2, freq: 5, tile_units: 1.7, tile_around: 2}
-        albedo_var:
-          alt: [0.997, 0.98, 0.966]
-          freq: 0.55
-          res: [448, 24, 24]
         fallback_color: [0.86, 0.8, 0.66]
         clearcoat: 1.0
         roughness_wet: 0.18
-        detail: {pattern: lamellae, strength: 0.9, tile_units: 0.5, tile_around: 8}
+        detail: {pattern: lamellae, strength: 0.45, tile_units: 0.6, tile_around: 8}
       core:
         type: wet
         color: [0.5, 0.2, 0.42]
         roughness: 0.3
         clearcoat: 1.0
         sheen: 0.3
-        detail: {pattern: pebble, strength: 0.65, tile_units: 0.3, tile_around: 5}
+        detail: {pattern: pebble, strength: 0.4, tile_units: 0.35, tile_around: 5}
       myelin_far:
         type: wet
         color: [0.7, 0.62, 0.5]
@@ -161,17 +151,11 @@ shots:
       radius: 0.62
       segment: 4.2
       gap: 0.3
-      taper: 0.75
-      per_unit: 100
-      sides: 144
+      taper: 1.3
       phase: 0.0
       material: myelin
       signal: impulse
-      noise: {amp: 0.03, freq: 1.4, speed: 0.25, fine_amp: 0.012, fine_freq: 6.0}
-      irregular: {radius_jitter: 0.07, taper_jitter: 0.35, bend: 0.06, pinch: 0.05, flatten: 0.035}
-      striations: {amp: 0.018, pitch: 0.14, wraps: 1, warp: 0.6, sharp: 0.5}
-      paranode: {amp: 0.12, rings: 3, width: 0.55}
-      blebs: {amp: 0.05, freq: 2.2}
+      noise: {amp: 0.02, freq: 1.4, speed: 0.25, fine_amp: 0.008, fine_freq: 6.0}
       spiral: {amp: 0.0025, wraps: 3, pitch: 0.07}
       breathe: 0.012
       glow_through:
@@ -188,8 +172,8 @@ shots:
         color: [0.25, 0.65, 1.0]
         strength: 5.0
       bulge: 0.12
-      noise: {amp: 0.05, freq: 2.5, speed: 0.3, fine_amp: 0.03}
-    - {kind: channels, sheath: axon_myelin, signal: impulse, per_node: 16, core_radius: 0.3, material: protein, size: 0.9, lumpy: 0.6}
+      noise: {amp: 0.04, freq: 2.5, speed: 0.3, fine_amp: 0.015}
+    - {kind: channels, sheath: axon_myelin, signal: impulse, per_node: 10, core_radius: 0.3, material: protein, size: 1.0, lumpy: 0.45}
     - kind: ions
       id: ions
       sheath: axon_myelin
@@ -244,10 +228,8 @@ shots:
         radius: 0.6
         segment: 4.2
         gap: 0.3
-        taper: 0.85
-        end_shape: round
+        taper: 1.3
         material: myelin_far
-        irregular: {radius_jitter: 0.08, taper_jitter: 0.35, bend: 0.07, pinch: 0.06}
         noise: {amp: 0.035, freq: 1.8, speed: 0.2}
     cull_distance: 16.0
 audio:
