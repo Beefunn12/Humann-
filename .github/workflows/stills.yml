@@ -1,0 +1,43 @@
+name: stills
+# Look-dev: renders single full-res frames in parallel (one machine each) so a human/agent can judge the look
+# before a full render. items = comma list of shot@seconds[@sss0|sss1][@sppN].
+on:
+  workflow_dispatch:
+    inputs:
+      video: {description: "path to video.yaml", default: "videos/proof-axon/video.yaml"}
+      items: {description: "shot@t[@sss0][@spp64],...", default: "s01_axon@1.0,s01_axon@2.2,s01_axon@4.0,s01_axon@6.0,s01_axon@8.1,s01_axon@2.2@sss0"}
+      scale: {description: "resolution scale", default: "1.0"}
+permissions: {contents: read, packages: read}
+defaults: {run: {shell: bash}}
+jobs:
+  prep:
+    runs-on: ubuntu-latest
+    outputs: {matrix: "${{ steps.m.outputs.matrix }}"}
+    steps:
+      - id: m
+        run: |
+          python3 -c "import json,sys; it=[x for x in sys.argv[1].split(',') if x]; print('matrix='+json.dumps({'include':[{'i':i,'item':x} for i,x in enumerate(it)]}))" "${{ inputs.items }}" >> $GITHUB_OUTPUT
+  still:
+    needs: prep
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/beefunn12/humann-toolbox:v1
+      credentials: {username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}"}
+    timeout-minutes: 90
+    strategy: {fail-fast: false, max-parallel: 20, matrix: "${{ fromJson(needs.prep.outputs.matrix) }}"}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/engine
+      - name: Render still ${{ matrix.item }}
+        shell: bash
+        run: |
+          IFS=@ read -r shot t opt1 opt2 <<< "${{ matrix.item }}"
+          for o in $opt1 $opt2; do
+            case $o in sss0) export MEDVID_SSS=0;; sss1) export MEDVID_SSS=1;; spp*) export MEDVID_SPP=${o#spp};; esac
+          done
+          mkdir -p out; name=$(printf "%02d" ${{ matrix.i }})_${shot}_t${t}_${opt1:-def}${opt2:+_$opt2}
+          s=$(date +%s.%N)
+          medvid still "${{ inputs.video }}" --shot "$shot" --t "$t" --scale ${{ inputs.scale }} --out "out/$name.png"
+          echo "{\"item\": \"${{ matrix.item }}\", \"seconds\": $(python3 -c "import time;print(round(time.time()-$s,1))"), \"nproc\": $(nproc)}" | tee "out/$name.json"
+      - uses: actions/upload-artifact@v4
+        with: {name: "still-${{ matrix.i }}", path: out/, retention-days: 7}

@@ -1,16 +1,21 @@
 name: ci
 on:
-  push: {paths: ["engine/**", "videos/canary/**", ".github/**"]}
+  push: {paths: ["engine/**", "videos/**", ".github/workflows/ci.yml", ".github/actions/**"]}
   pull_request:
-permissions: {contents: read}
+permissions: {contents: read, packages: read}
+defaults: {run: {shell: bash}}
 jobs:
   test:
     runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/beefunn12/humann-toolbox:v1
+      credentials: {username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}"}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - uses: ./.github/actions/setup
-        with: {extras: "[dev]"}
+      - uses: ./.github/actions/engine
       - run: ruff check engine --select E9,F63,F7,F82
       - run: pytest -q engine/tests
       - run: medvid lint videos/canary/video.yaml
+      - run: medvid lint videos/proof-axon/video.yaml
+      - run: python docker/toolbox/selftest.py --quick

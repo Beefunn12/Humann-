@@ -1,0 +1,10 @@
+name: medvid engine (in toolbox container)
+description: Installs this checkout's engine over the toolbox image (deps are already in the image, so ~2 s).
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        test -f /opt/toolbox/READY || { echo "not running inside humann-toolbox"; exit 1; }
+        pip install -q --no-deps ./engine
+        ffmpeg -hide_banner -version | head -1; medvid --help >/dev/null
