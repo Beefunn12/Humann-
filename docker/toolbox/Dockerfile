@@ -18,7 +18,7 @@ ENV DEBIAN_FRONTEND=noninteractive PIP_NO_CACHE_DIR=1 PYTHONUNBUFFERED=1 \
     MEDVID_KOKORO_DIR=/opt/models/kokoro OIDN_DENOISE=/opt/oidn/bin/oidnDenoise \
     PATH=/opt/ffmpeg/bin:/opt/oidn/bin:/opt/gh/bin:$PATH
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      git curl ca-certificates xz-utils jq zstd zip unzip libllvm19 libgl1 libegl1 libgomp1 \
+      git curl ca-certificates xz-utils jq zstd zip unzip libllvm19 libatomic1 libgl1 libegl1 libgomp1 \
       libfontconfig1 libxrender1 libsndfile1 espeak-ng fonts-dejavu-core \
     && rm -rf /var/lib/apt/lists/* \
     && ln -sf "$(ls /usr/lib/x86_64-linux-gnu/libLLVM*.so* | head -1)" /usr/lib/libLLVM.so && ls -l /usr/lib/libLLVM.so
