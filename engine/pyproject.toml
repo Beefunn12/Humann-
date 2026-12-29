@@ -15,7 +15,7 @@ dependencies = [
 [project.optional-dependencies]
 otio = ["opentimelineio>=0.17"]
 tts = ["kokoro-onnx>=0.4,<0.6", "soundfile>=0.12"]
-render3d = ["mitsuba>=3.5,<4"]
+render3d = ["mitsuba>=3.5,<4"]  # scene3d also needs Intel OIDN (oidnDenoise, in the toolbox image)
 dev = ["pytest>=8", "ruff>=0.5"]
 
 [project.scripts]
@@ -31,6 +31,7 @@ rack_focus = "medvid.plugins.shots.rack_focus:RackFocus"
 radial_warp = "medvid.plugins.shots.radial_warp:RadialWarp"
 glow_signal = "medvid.plugins.shots.glow_signal:GlowSignal"
 card = "medvid.plugins.shots.card:Card"
+scene3d = "medvid.plugins.shots.scene3d:Scene3DShot"
 
 [tool.setuptools.packages.find]
 include = ["medvid*"]

@@ -11,7 +11,8 @@ def check(name, fn):
     try:
         res[name] = {"ok": True, "info": fn(), "s": round(time.time() - t, 2)}
     except Exception as e:  # noqa
-        res[name] = {"ok": False, "err": repr(e)[:300]}
+        import traceback
+        res[name] = {"ok": False, "err": repr(e)[:300], "tb": traceback.format_exc()[-1500:]}
 
 
 def ffmpeg():

@@ -5,7 +5,7 @@ import json
 from .cas import shot_key
 
 COST = {"card": 0.3, "plate_push": 0.6, "radial_warp": 1.0, "rack_focus": 1.2, "cutaway_reveal": 1.2,
-        "glow_signal": 1.0, "device_insert": 1.0, "particle_field": 1.5, "tube_flow": 1.5}
+        "glow_signal": 1.0, "device_insert": 1.0, "particle_field": 1.5, "tube_flow": 1.5, "scene3d": 80.0}
 
 
 def chunks(video, chunk_frames: int = 90):

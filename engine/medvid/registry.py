@@ -13,6 +13,7 @@ BUILTIN = {
     "radial_warp": "medvid.plugins.shots.radial_warp:RadialWarp",
     "glow_signal": "medvid.plugins.shots.glow_signal:GlowSignal",
     "card": "medvid.plugins.shots.card:Card",
+    "scene3d": "medvid.plugins.shots.scene3d:Scene3DShot",
 }
 
 

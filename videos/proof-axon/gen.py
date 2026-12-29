@@ -1,0 +1,72 @@
+"""Writes video.yaml for the scene3d proof shot (axon). Edit numbers here, re-run, commit both."""
+import numpy as np, yaml
+
+xs = np.arange(-22, 27, 4.0)
+pts = [[float(x), float(round(0.35 * np.sin(0.18 * x), 3)), float(round(0.45 * np.sin(0.11 * x + 1), 3))] for x in xs]
+T0, HOP = 0.7, 1.05
+times = [round(T0 + HOP * k, 3) for k in range(9)]
+sfx = []
+for t in times:  # one wet pulse + soft click per node firing, small bubble as ions rush in
+    sfx += [{"kind": "wet_pulse", "t": t, "gain_db": -13}, {"kind": "click", "t": round(t + 0.02, 3), "gain_db": -22},
+            {"kind": "bubble", "t": round(t + 0.18, 3), "gain_db": -24}]
+
+scene = {
+    "quality": {"spp": 96, "subframes": 2, "shutter": 0.5, "max_depth": 24, "aux_spp": 4, "sss": True, "denoise": True},
+    "world": {"env": {"top": [0.03, 0.09, 0.16], "horizon": [0.012, 0.035, 0.07], "bottom": [0.005, 0.01, 0.025], "strength": 1.0},
+              "fog": {"color": [0.015, 0.045, 0.085], "density": 0.06, "start": 1.5, "far": 40},
+              "halo": {"strength": 0.4, "threshold": 0.8}},
+    "lights": [{"pos": [0, 6, 4], "look": [0, 0, 0], "size": [36, 5], "color": [1.0, 0.86, 0.72], "power": 1.2},
+               {"pos": [0, 2.5, -6], "look": [0, 0, 0], "size": [36, 3], "color": [0.4, 0.7, 1.0], "power": 1.6},
+               {"pos": [0, -5, 2], "look": [0, 0, 0], "size": [36, 4], "color": [0.5, 0.3, 0.8], "power": 0.35}],
+    "camera": {"aperture": 0.035, "focus": {"mode": "signal", "signal": "impulse", "lag_s": 0.3},
+               "keys": [{"t": 0, "pos": [-12.2, 0.9, 2.4], "look": [-8.6, 0.05, 0.2], "fov": 42},
+                        {"t": 3, "pos": [-5.0, 0.55, 2.0], "look": [-1.6, 0.0, 0.0], "fov": 40},
+                        {"t": 6.5, "pos": [2.5, 0.25, 1.75], "look": [5.8, 0.1, -0.1], "fov": 38},
+                        {"t": 10, "pos": [10.4, 0.75, 2.3], "look": [14.0, 0.0, 0.0], "fov": 40}]},
+    "materials": {
+        "myelin": {"type": "sss", "ior": 1.42, "roughness": 0.14, "albedo": [0.985, 0.955, 0.86], "density": 7.0, "g": 0.3,
+                   "fallback_color": [0.82, 0.74, 0.58], "clearcoat": 1.0},
+        "core": {"type": "wet", "color": [0.42, 0.16, 0.36], "roughness": 0.32, "clearcoat": 1.0, "sheen": 0.3},
+        "myelin_far": {"type": "wet", "color": [0.7, 0.62, 0.5], "roughness": 0.3, "clearcoat": 0.8},
+        "core_far": {"type": "wet", "color": [0.35, 0.15, 0.3], "roughness": 0.35, "clearcoat": 0.8},
+        "protein": {"type": "wet", "color": [0.2, 0.07, 0.35], "roughness": 0.28, "clearcoat": 0.9},
+        "ion_na": {"type": "wet", "color": [1.0, 0.62, 0.18], "roughness": 0.15, "clearcoat": 1.0, "specular": 0.8},
+        "ion_k": {"type": "wet", "color": [0.55, 0.3, 1.0], "roughness": 0.15, "clearcoat": 1.0, "specular": 0.8},
+        "mote": {"type": "wet", "color": [0.55, 0.65, 0.7], "roughness": 0.45, "clearcoat": 0.3}},
+    "curves": {"axon": {"points": pts}},
+    "signals": {"impulse": {"sheath": "axon_myelin", "mode": "saltatory", "t0": T0, "hop_s": HOP, "travel_frac": 0.45,
+                            "start_s": 13.0, "decay_s": 0.45, "node_width": 0.18, "packet_width": 0.35, "wake": 0.12}},
+    "objects": [
+        {"kind": "sheath", "id": "axon_myelin", "curve": "axon", "radius": 0.62, "segment": 2.4, "gap": 0.34, "taper": 0.4,
+         "phase": 0.0, "material": "myelin", "signal": "impulse", "noise": {"amp": 0.035, "freq": 1.8, "speed": 0.25},
+         "spiral": {"amp": 0.006, "wraps": 3, "pitch": 0.09}, "breathe": 0.012,
+         "glow_through": {"color": [0.45, 0.85, 1.0], "strength": 0.8}},
+        {"kind": "tube", "id": "axon_core", "curve": "axon", "radius": 0.3, "material": "core", "sheath": "axon_myelin",
+         "emission_from": "impulse", "emission": {"color": [0.45, 0.85, 1.0], "strength": 14.0}, "bulge": 0.12,
+         "noise": {"amp": 0.04, "freq": 2.5, "speed": 0.3}},
+        {"kind": "channels", "sheath": "axon_myelin", "signal": "impulse", "per_node": 14, "core_radius": 0.3,
+         "material": "protein", "size": 1.0},
+        {"kind": "ions", "id": "ions", "sheath": "axon_myelin", "signal": "impulse", "species": [
+            {"name": "Na+", "material": "ion_na", "direction": "in", "per_node": 26, "radius": 0.024, "radial": [0.15, 0.8],
+             "spread_s": 0.6, "stagger_s": 0.3, "travel_s": 0.55, "wander": 0.08, "glow": [1.0, 0.55, 0.12], "glow_strength": 1.2},
+            {"name": "K+", "material": "ion_k", "direction": "out", "per_node": 12, "radius": 0.02, "radial": [0.12, 0.6],
+             "spread_s": 0.5, "stagger_s": 0.4, "travel_s": 0.6, "after_s": 0.35, "wander": 0.08, "glow": [0.55, 0.35, 1.0],
+             "glow_strength": 0.8}]},
+        {"kind": "motes", "count": 500, "box": [[-16, -2.6, -4.5], [18, 2.8, 3.2]], "radius": [0.006, 0.022], "max_dist": 8.0,
+         "drift": 0.35, "flow": [0.06, 0.015, 0.0], "material": "mote"},
+        {"kind": "fibers", "curve": "axon",
+         "offsets": [[1.9, -3.2, 0.8, 0.08], [-2.1, -4.6, 1.7, -0.06], [3.6, -7.5, 0.3, 0.12], [-0.4, -10, 2.1, 0.0]],
+         "core": {"radius": 0.29, "material": "core_far"},
+         "sheath": {"radius": 0.6, "segment": 2.4, "gap": 0.34, "taper": 0.4, "material": "myelin_far",
+                    "noise": {"amp": 0.035, "freq": 1.8, "speed": 0.2}}}],
+    "cull_distance": 14.0}
+
+video = {"schema": "medvid.video/1", "slug": "proof-axon",
+         "title": "Proof shot: saltatory conduction along a myelinated axon (10 s, real 3D)",
+         "topic_area": "neuroscience", "target": {"fps": 30, "res": [1920, 1080]},
+         "look": {"saturation": 1.08, "bloom": 0.03, "exposure": 1.0, "grain_sigma": 1.4},
+         "shots": [{"id": "s01_axon", "type": "scene3d", "duration_s": 10.0, "params": scene}],
+         "audio": {"sfx": sfx}}
+hdr = ("# Proof shot for the scene3d plugin: photoreal 3D myelinated axon, an impulse hopping node to node,\n"
+       "# Na+ streaming in / K+ out through channels at each node, camera gliding along. Generated by gen.py.\n")
+open("video.yaml", "w").write(hdr + yaml.safe_dump(video, sort_keys=False, default_flow_style=None, width=140))

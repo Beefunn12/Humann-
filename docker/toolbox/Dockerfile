@@ -1,6 +1,6 @@
 # humann-toolbox: everything a medvid render machine needs, pinned. Built by .github/workflows/toolbox.yml.
 # No Blender, no Hugging Face: every binary/model comes from PyPI, Debian or a GitHub release (sha256-checked).
-FROM python:3.11-slim-bookworm
+FROM python:3.11-slim-trixie
 LABEL org.opencontainers.image.source="https://github.com/Beefunn12/Humann-" \
       org.opencontainers.image.description="medvid render toolbox: ffmpeg, Mitsuba 3 + OIDN, sims, Kokoro TTS, audio" \
       org.opencontainers.image.licenses="MIT"
@@ -14,13 +14,14 @@ ARG KOKORO_REL=https://github.com/thewh1teagle/kokoro-onnx/releases/download/mod
 ARG KOKORO_SHA=7d5df8ecf7d4b1878015a32686053fd0eebe2bc377234608764cc0ef3636a6c5
 ARG VOICES_SHA=bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d
 ENV DEBIAN_FRONTEND=noninteractive PIP_NO_CACHE_DIR=1 PYTHONUNBUFFERED=1 \
-    DRJIT_LIBLLVM_PATH=/usr/lib/x86_64-linux-gnu/libLLVM-15.so.1 \
+    DRJIT_LIBLLVM_PATH=/usr/lib/libLLVM.so \
     MEDVID_KOKORO_DIR=/opt/models/kokoro OIDN_DENOISE=/opt/oidn/bin/oidnDenoise \
     PATH=/opt/ffmpeg/bin:/opt/oidn/bin:/opt/gh/bin:$PATH
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      git curl ca-certificates xz-utils jq zstd zip unzip libllvm15 libgl1 libegl1 libgomp1 \
+      git curl ca-certificates xz-utils jq zstd zip unzip libllvm19 libgl1 libegl1 libgomp1 \
       libfontconfig1 libxrender1 libsndfile1 espeak-ng fonts-dejavu-core \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/* \
+    && ln -sf "$(ls /usr/lib/x86_64-linux-gnu/libLLVM*.so* | head -1)" /usr/lib/libLLVM.so && ls -l /usr/lib/libLLVM.so
 RUN set -eu; cd /tmp \
  && curl -fsSL -o ff.tar.xz "$FFMPEG_URL" && echo "$FFMPEG_SHA  ff.tar.xz" | sha256sum -c - \
  && mkdir -p /opt/ffmpeg && tar -xf ff.tar.xz -C /opt/ffmpeg --strip-components=1 && rm ff.tar.xz \
