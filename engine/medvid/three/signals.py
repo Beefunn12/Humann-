@@ -48,7 +48,9 @@ class Signal:
                 p = (t - (ta - self.travel)) / self.travel
                 e = p * p * (3 - 2 * p)
                 inten = np.sin(np.pi * min(p * 1.15, 1.0)) ** 0.7
-                return self.nodes[k] + (self.nodes[k + 1] - self.nodes[k]) * e, float(0.35 + 0.65 * inten)
+                # floor fades in over the first 15% of the hop: starting at 0.35 made the glow pop on in one frame
+                floor = 0.35 * min(p / 0.15, 1.0)
+                return self.nodes[k] + (self.nodes[k + 1] - self.nodes[k]) * e, float(floor + 0.65 * inten)
         return None, 0.0
 
     def profile(self, s, t):
