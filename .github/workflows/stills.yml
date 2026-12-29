@@ -12,8 +12,25 @@ defaults: {run: {shell: bash}}
 jobs:
   prep:
     runs-on: ubuntu-latest
-    outputs: {matrix: "${{ steps.m.outputs.matrix }}"}
+    container:
+      image: ghcr.io/beefunn12/humann-toolbox:v2
+      credentials: {username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}"}
+    outputs: {matrix: "${{ steps.m.outputs.matrix }}", resolved: "${{ steps.r.outputs.resolved }}"}
     steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/engine
+      - id: r
+        run: |
+          v="${{ inputs.video }}"; r="${v%.yaml}.resolved.yaml"
+          medvid prep "$v"
+          echo "resolved=$r" >> $GITHUB_OUTPUT
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prep
+          retention-days: 3
+          path: |
+            ${{ steps.r.outputs.resolved }}
+            videos/*/prep/
       - id: m
         run: |
           python3 -c "import json,sys; it=[x for x in sys.argv[1].split(',') if x]; print('matrix='+json.dumps({'include':[{'i':i,'item':x} for i,x in enumerate(it)]}))" "${{ inputs.items }}" >> $GITHUB_OUTPUT
@@ -21,12 +38,14 @@ jobs:
     needs: prep
     runs-on: ubuntu-latest
     container:
-      image: ghcr.io/beefunn12/humann-toolbox:v1
+      image: ghcr.io/beefunn12/humann-toolbox:v2
       credentials: {username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}"}
     timeout-minutes: 90
     strategy: {fail-fast: false, max-parallel: 20, matrix: "${{ fromJson(needs.prep.outputs.matrix) }}"}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {name: prep, path: .}
       - uses: ./.github/actions/engine
       - name: Render still ${{ matrix.item }}
         shell: bash
@@ -37,7 +56,7 @@ jobs:
           done
           mkdir -p out; name=$(printf "%02d" ${{ matrix.i }})_${shot}_t${t}_${opt1:-def}${opt2:+_$opt2}
           s=$(date +%s.%N)
-          medvid still "${{ inputs.video }}" --shot "$shot" --t "$t" --scale ${{ inputs.scale }} --out "out/$name.png"
+          medvid still "${{ needs.prep.outputs.resolved }}" --shot "$shot" --t "$t" --scale ${{ inputs.scale }} --out "out/$name.png"
           echo "{\"item\": \"${{ matrix.item }}\", \"seconds\": $(python3 -c "import time;print(round(time.time()-$s,1))"), \"nproc\": $(nproc)}" | tee "out/$name.json"
       - uses: actions/upload-artifact@v4
         with: {name: "still-${{ matrix.i }}", path: out/, retention-days: 7}

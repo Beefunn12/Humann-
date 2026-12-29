@@ -26,6 +26,10 @@ def main(argv=None):
     j.add_argument("--audio"); j.add_argument("--expected-frames", type=int)
     q = sub.add_parser("qc")
     q.add_argument("file"); q.add_argument("--out", default=None); q.add_argument("--ref")
+    q.add_argument("--plan", default=None, help="plan.json: also check shard joins")
+    pr = sub.add_parser("prep")
+    pr.add_argument("video"); pr.add_argument("--models", default="build/models")
+    pr.add_argument("--no-tts", action="store_true"); pr.add_argument("--assets-only", action="store_true")
     a = sub.add_parser("audio")
     a.add_argument("video"); a.add_argument("--out", default="build/mix.wav")
     a.add_argument("--models", default="build/models"); a.add_argument("--no-tts", action="store_true")
@@ -35,9 +39,13 @@ def main(argv=None):
         from .join import join
         print(json.dumps(join(args.chunk_dir, args.out, args.audio, args.expected_frames)))
         return 0
+    if args.cmd == "prep":
+        from .prep import prep
+        print(json.dumps(prep(args.video, args.models, args.no_tts, args.assets_only), indent=1))
+        return 0
     if args.cmd == "qc":
         from .qc import run_qc, write
-        res = run_qc(args.file, ref=args.ref)
+        res = run_qc(args.file, ref=args.ref, plan=json.load(open(args.plan)) if args.plan else None)
         if args.out:
             write(res, args.out)
         print(json.dumps(res))
@@ -91,7 +99,9 @@ def main(argv=None):
         dur = sum(s.duration_s for s in v.shots)
         os.makedirs(os.path.dirname(args.out) or ".", exist_ok=True)
         vo_wav = None
-        if spec.get("vo") and not args.no_tts:
+        if spec.get("vo_wav") and os.path.exists(os.path.join(base, spec["vo_wav"])):
+            vo_wav = os.path.join(base, spec["vo_wav"])  # measured once by `medvid prep`
+        elif spec.get("vo") and not args.no_tts:
             from .audio.tts import synth
             vo_wav = os.path.join(os.path.dirname(args.out) or ".", "vo.wav")
             print(json.dumps(synth(spec["vo"], vo_wav, args.models, spec.get("voice", "am_michael"), spec.get("speed", 0.95))))

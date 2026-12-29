@@ -60,3 +60,13 @@ Engine: MIT. Font: Squada One (SIL OFL 1.1). Kokoro-82M weights Apache-2.0, fetc
 the kokoro-onnx GitHub release and checked by SHA-256. FFmpeg: BtbN gpl static build, downloaded at
 run time (not redistributed here). Procedural test plates are generated in code; the repository
 contains no third-party video, frames or transcripts.
+
+## Layered plates (`layers2d`, the "v5 method")
+Photoreal plates and cutout sprites in, a finished video out. Every moving thing is driven by ONE number per frame:
+plate warps (inflate, bulge/squeeze a tube, travelling squeeze waves, shock rings, heartbeat), layers sliding along
+paths / growing / spinning / shattering, and closed-form particle systems (flow, converge, burst). `medvid prep`
+runs once on GitHub: Kokoro voice with word timings (shot lengths and labels lock to words), Depth Anything V2 Small
+depth per plate, ISNet matte to split a subject out of a plate, LaMa inpainting behind it, sprite clean-up.
+Models are GitHub-hosted and sha256-pinned in `ghcr.io/beefunn12/humann-toolbox:v2` (see docker/toolbox/Dockerfile).
+Example: `videos/kidney-stone/video.yaml`. Regression goldens for the liked v5 tricks (thin balloon inflating evenly,
+heartbeat) run in CI (`engine/tests/test_layers2d.py`, `medvid/regress.py`).

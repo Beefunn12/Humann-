@@ -1,11 +1,11 @@
 name: render
-# Distributed render of one video: plan -> up to 20 parallel shards -> audio -> join + QC -> release asset.
+# Distributed render of one video: prep (voice + timings, depth, mattes, inpaint, mix) -> plan -> 20 shards -> join + QC -> release.
 on:
   workflow_dispatch:
     inputs:
       video: {description: "path to video.yaml", default: "videos/canary/video.yaml"}
-      shards: {description: "max parallel shards (<=20)", default: "20"}
-      chunk: {description: "frames per chunk (scene3d: 15)", default: "90"}
+      shards: {description: "parallel shards (rule: 20)", default: "20"}
+      chunk: {description: "frames per chunk (0 = auto: spread over all shards)", default: "0"}
       spp: {description: "override scene3d samples per pixel (blank = yaml)", default: ""}
       scale: {description: "resolution scale (0.5 = 540p animatic)", default: "1.0"}
       tts: {description: "run Kokoro TTS if the video has vo", default: "true"}
@@ -13,11 +13,41 @@ on:
 permissions: {contents: write, packages: read}
 concurrency: {group: "render-${{ inputs.video }}", cancel-in-progress: false}
 defaults: {run: {shell: bash}}
+env:
+  IMG: ghcr.io/beefunn12/humann-toolbox:v2
 jobs:
-  plan:
+  prep:
     runs-on: ubuntu-latest
     container:
-      image: ghcr.io/beefunn12/humann-toolbox:v1
+      image: ghcr.io/beefunn12/humann-toolbox:v2
+      credentials: {username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}"}
+    timeout-minutes: 30
+    outputs:
+      resolved: ${{ steps.p.outputs.resolved }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/engine
+      - id: p
+        run: |
+          v="${{ inputs.video }}"; r="${v%.yaml}.resolved.yaml"
+          medvid prep "$v" ${{ inputs.tts != 'true' && '--no-tts' || '' }}
+          medvid lint "$r"
+          mkdir -p build
+          medvid audio "$r" --out build/mix.wav
+          echo "resolved=$r" >> $GITHUB_OUTPUT
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prep
+          retention-days: 7
+          path: |
+            ${{ steps.p.outputs.resolved }}
+            videos/*/prep/
+            build/mix.wav
+  plan:
+    needs: prep
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/beefunn12/humann-toolbox:v2
       credentials: {username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}"}
     timeout-minutes: 10
     outputs:
@@ -25,20 +55,22 @@ jobs:
       frames: ${{ steps.p.outputs.frames }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {name: prep, path: .}
       - uses: ./.github/actions/engine
       - id: p
         run: |
-          medvid lint "${{ inputs.video }}"
-          medvid plan "${{ inputs.video }}" --shards ${{ inputs.shards }} --chunk ${{ inputs.chunk }} --out build/plan.json --matrix-out build/matrix.json
+          r="${{ needs.prep.outputs.resolved }}"
+          medvid plan "$r" --shards ${{ inputs.shards }} --chunk ${{ inputs.chunk }} --out build/plan.json --matrix-out build/matrix.json
           echo "matrix=$(cat build/matrix.json)" >> $GITHUB_OUTPUT
           echo "frames=$(jq .total_frames build/plan.json)" >> $GITHUB_OUTPUT
       - uses: actions/upload-artifact@v4
         with: {name: plan, path: build/plan.json, retention-days: 7}
   render:
-    needs: plan
+    needs: [prep, plan]
     runs-on: ubuntu-latest
     container:
-      image: ghcr.io/beefunn12/humann-toolbox:v1
+      image: ghcr.io/beefunn12/humann-toolbox:v2
       credentials: {username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}"}
     timeout-minutes: 330
     strategy:
@@ -47,58 +79,52 @@ jobs:
       matrix: ${{ fromJson(needs.plan.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {name: prep, path: .}
       - uses: ./.github/actions/engine
       - name: Render shard ${{ matrix.shard }}
         run: |
           mkdir -p build/chunks
           start=$(date +%s)
           if [ -n "${{ inputs.spp }}" ]; then export MEDVID_SPP=${{ inputs.spp }}; fi
-          medvid render "${{ inputs.video }}" --tasks "${{ matrix.tasks }}" --out-dir build/chunks --scale ${{ inputs.scale }}
+          medvid render "${{ needs.prep.outputs.resolved }}" --tasks "${{ matrix.tasks }}" --out-dir build/chunks --scale ${{ inputs.scale }}
           echo "shard_render_s=$(( $(date +%s) - start ))"
       - uses: actions/upload-artifact@v4
         with: {name: "chunk-${{ matrix.shard }}", path: build/chunks/, retention-days: 7}
-  audio:
-    runs-on: ubuntu-latest
-    container:
-      image: ghcr.io/beefunn12/humann-toolbox:v1
-      credentials: {username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}"}
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/engine
-      - run: medvid audio "${{ inputs.video }}" --out build/mix.wav ${{ inputs.tts != 'true' && '--no-tts' || '' }}
-      - uses: actions/upload-artifact@v4
-        with: {name: audio, path: "build/*.wav\nbuild/*.json", retention-days: 7}
   join:
-    needs: [plan, render, audio]
+    needs: [prep, plan, render]
     runs-on: ubuntu-latest
     container:
-      image: ghcr.io/beefunn12/humann-toolbox:v1
+      image: ghcr.io/beefunn12/humann-toolbox:v2
       credentials: {username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}"}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {name: prep, path: .}
       - uses: ./.github/actions/engine
       - uses: actions/download-artifact@v4
         with: {pattern: "chunk-*", path: build/chunks, merge-multiple: true}
       - uses: actions/download-artifact@v4
-        with: {name: audio, path: build/audio}
+        with: {name: plan, path: build}
       - id: j
         run: |
-          slug=$(python -c "import yaml,sys;print(yaml.safe_load(open('${{ inputs.video }}'))['slug'])")
+          r="${{ needs.prep.outputs.resolved }}"
+          slug=$(python -c "import yaml;print(yaml.safe_load(open('$r'))['slug'])")
           echo "slug=$slug" >> $GITHUB_OUTPUT
-          medvid join build/chunks --out build/$slug.mp4 --audio build/audio/mix.wav --expected-frames ${{ needs.plan.outputs.frames }}
-          medvid qc build/$slug.mp4 --out build/$slug.qc.json
+          medvid join build/chunks --out build/$slug.mp4 --audio build/mix.wav --expected-frames ${{ needs.plan.outputs.frames }}
+          medvid qc build/$slug.mp4 --out build/$slug.qc.json --plan build/plan.json
+          cp "$(dirname "$r")/prep/captions.srt" build/$slug.srt 2>/dev/null || true
           python - <<'PY' > build/stats.json
           import json,glob
           print(json.dumps([json.load(open(f))["stats"] for f in sorted(glob.glob("build/chunks/*.truth.json"))]))
           PY
       - uses: actions/upload-artifact@v4
-        with: {name: final, path: "build/*.mp4\nbuild/*.json", retention-days: 14}
+        with: {name: final, path: "build/*.mp4\nbuild/*.json\nbuild/*.srt", retention-days: 14}
       - name: Publish prerelease
         if: inputs.publish == 'true'
         env: {GH_TOKEN: "${{ github.token }}"}
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           tag="render-${{ steps.j.outputs.slug }}-${{ github.run_id }}"
-          gh release create "$tag" build/*.mp4 build/*.qc.json build/stats.json --prerelease --title "$tag" --notes "Rendered by medvid from ${{ inputs.video }} (run ${{ github.run_id }})."
+          gh release create "$tag" build/*.mp4 build/*.qc.json build/stats.json $(ls build/*.srt 2>/dev/null) --prerelease --title "$tag" --notes "Rendered by medvid from ${{ inputs.video }} (run ${{ github.run_id }})."

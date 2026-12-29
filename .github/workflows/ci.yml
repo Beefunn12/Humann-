@@ -8,7 +8,7 @@ jobs:
   test:
     runs-on: ubuntu-latest
     container:
-      image: ghcr.io/beefunn12/humann-toolbox:v1
+      image: ghcr.io/beefunn12/humann-toolbox:v2
       credentials: {username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}"}
     timeout-minutes: 20
     steps:
@@ -18,4 +18,5 @@ jobs:
       - run: pytest -q engine/tests
       - run: medvid lint videos/canary/video.yaml
       - run: medvid lint videos/proof-axon/video.yaml
+      - run: medvid lint videos/kidney-stone/video.yaml
       - run: python docker/toolbox/selftest.py --quick

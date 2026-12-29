@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "medvid"
-version = "0.1.0"
+version = "0.2.0"
 description = "Open-source, data-driven 2.5D explainer-video engine (science, medicine, the body): yaml in, mp4 out."
 license = {text = "MIT"}
 requires-python = ">=3.10"
@@ -33,6 +33,7 @@ radial_warp = "medvid.plugins.shots.radial_warp:RadialWarp"
 glow_signal = "medvid.plugins.shots.glow_signal:GlowSignal"
 card = "medvid.plugins.shots.card:Card"
 scene3d = "medvid.plugins.shots.scene3d:Scene3DShot"
+layers2d = "medvid.plugins.shots.layers2d:Layers2D"
 
 [tool.setuptools.packages.find]
 include = ["medvid*"]

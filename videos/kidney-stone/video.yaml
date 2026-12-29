@@ -1,0 +1,107 @@
+# Proof of the layered-plate (v5 method) pipeline on a non-stent topic. Plates by Hark (prompts.json);
+# GitHub does depth, matte+inpaint split, drivers, voice, render, QC. Durations come from the voice (medvid prep).
+schema: medvid.video/1
+slug: kidney-stone-proof
+title: "How a kidney stone forms, travels and breaks (layered-plate proof)"
+topic_area: medicine
+target: {fps: 30, res: [1920, 1080]}
+look: {saturation: 1.1, bloom: 0.05, grain_sigma: 1.6, exposure: 1.05}
+shots:
+  - id: s01_kidney
+    type: layers2d
+    sentence: v1
+    duration_s: 5.0
+    assets: {plate: plates/p01_kidney_section.png}
+    params:
+      dof: 0
+      layers:
+        - id: stone
+          src: {split: true, roi: [0.4797, 0.4297, 0.6032, 0.6315]}
+          z: 0.8
+          shadow: 0.3
+          wrap: 0.2
+          motion: {scale: grow, spin_dps: 4}
+      particles:
+        - {id: crystals, kind: converge, sprite: "layer:stone", count: 30, size: 0.026, target_layer: stone,
+           from_radius: [0.05, 0.15], k: clump, stagger: 0.6, depth: [0.5, 0.95], focus: 0.8, dof: 4, spin_dps: 60}
+        - {id: urine, kind: flow, sprite: blob, color: [0.95, 0.85, 0.45], count: 22, size: 0.009, opacity: 0.45,
+           path: [[0.556, 0.60], [0.598, 0.70], [0.604, 0.85], [0.606, 1.05]], half_width: 0.012, speed: 0.22,
+           depth: [0.6, 0.9], dof: 2}
+      warps:
+        - {type: pulse, center: [0.47, 0.5], radius: 0.55, amount: 0.012, bpm: 70}
+    drivers:
+      grow: {curve: smoothstep, start: 0.3, end: 1.0, u0: 0.04, u1: 0.88}
+      clump: {curve: linear, start: 0.0, end: 1.0, u0: 0.0, u1: 0.85}
+    camera: {move: push_in, amount_pct: 10, parallax: 0.6}
+    overlays:
+      - {type: label, text: "Kidney stone", at_word: stone, target_layer: stone, anchor: [0.70, 0.27]}
+  - id: s02_ureter
+    type: layers2d
+    sentence: v2
+    duration_s: 5.0
+    assets: {plate: plates/p02_ureter_cutaway.png, stone: plates/s_stone.png}
+    params:
+      dof: 0
+      tubes:
+        ureter: {path: [[0.18, 0.245], [0.2180, 0.2800], [0.5087, 0.5013], [0.7703, 0.7096], [0.86, 0.78]],
+                 half_width: 0.075, reach: 2.3, window: [0.20, 0.90], soft: 0.02}
+      layers:
+        - id: stone
+          src: {sprite: plates/s_stone.png, height: 0.135}
+          z: 0.75
+          clip: ureter
+          shadow: 0.25
+          wrap: 0.3
+          motion: {tube: ureter, along: travel, spin_dps: 22}
+      warps:
+        - {type: bulge, tube: ureter, follow: stone, sigma: 0.07, amount: squeeze}
+        - {type: peristalsis, tube: ureter, follow: stone, offset: -0.13, amount: 0.45, speed: 0.32, wavelength: 0.42, sigma: 0.045}
+      particles:
+        - {id: urine, kind: flow, sprite: blob, color: [0.98, 0.88, 0.5], count: 26, size: 0.011, opacity: 0.5,
+           tube: ureter, half_width: 0.045, speed: 0.2, clip: ureter, depth: [0.55, 0.9], dof: 2}
+    drivers:
+      travel: {curve: smoothstep, start: 0.02, end: 0.74, u0: 0.0, u1: 1.0}
+      squeeze: {curve: hold, start: 0.42, end: 0.42, t0: 0.0, t1: 0.0}
+    camera: {move: push_in, amount_pct: 9, pan: [0.03, 0.02], parallax: 0.6}
+    overlays:
+      - {type: label, text: "Ureter", at_word: ureter, target: [0.655, 0.60], anchor: [0.76, 0.30]}
+  - id: s03_shock
+    type: layers2d
+    sentence: v3
+    duration_s: 5.0
+    assets: {plate: plates/p03_stone_macro.png}
+    params:
+      dof: 0
+      layers:
+        - id: stone
+          src: {split: true, roi: [0.3416, 0.1693, 0.6759, 0.8073]}
+          z: 0.85
+          shadow: 0.0
+          wrap: 0.15
+          motion: {wobble: 0.002, spin_dps: 2}
+          shatter: {n: 13, crack: crack, apart: apart, spread: 1.0, spin_deg: 120}
+      warps:
+        - {type: ripple, follow: stone, starts: [0.12, 0.28, 0.44], frac: true, speed: 1.5, width: 0.07, amount: 0.35, glow: 0.18}
+      particles:
+        - {id: dust, kind: burst, sprite: "layer:stone", count: 70, size: 0.014, center_layer: stone, reach: 0.5,
+           k: apart, depth: [0.4, 1.0], focus: 0.85, dof: 5, spin_dps: 200, front: true}
+    drivers:
+      crack: {curve: smoothstep, start: 0.0, end: 1.0, u0: 0.42, u1: 0.58}
+      apart: {curve: ease_out, start: 0.0, end: 1.0, u0: 0.58, u1: 1.0}
+    camera: {move: push_in, amount_pct: 14, parallax: 0.7}
+    overlays:
+      - {type: label, text: "Shock waves", at_word: shock, target: [0.83, 0.30], anchor: [0.66, 0.12]}
+audio:
+  voice: am_michael
+  speed: 0.95
+  lead_in_s: 0.1
+  cut_lead_s: 0.25
+  tail_s: 1.3
+  vo:
+    - {id: v1, text: "A kidney stone starts as tiny mineral crystals that clump together inside the kidney.", pause_after_s: 0.55}
+    - {id: v2, text: "To leave, it must squeeze down the ureter, a thin muscular tube to the bladder.", pause_after_s: 0.55}
+    - {id: v3, text: "Stones too big to pass can be shattered by shock waves into tiny pieces.", pause_after_s: 0.3}
+  sfx:
+    - {kind: bubble, shot: s01_kidney, word: clump, gain_db: -20}
+    - {kind: wet_pulse, shot: s02_ureter, word: squeeze, gain_db: -16}
+    - {kind: thump, shot: s03_shock, word: shattered, gain_db: -13}

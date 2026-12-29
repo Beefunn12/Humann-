@@ -3,6 +3,7 @@ import numpy as np
 import cv2
 
 
+@np.errstate(divide="ignore", invalid="ignore")
 def pbr_neutral(c: np.ndarray) -> np.ndarray:
     """Khronos PBR Neutral tone mapper (reference implementation, linear in / linear out)."""
     start, desat = 0.8 - 0.04, 0.15

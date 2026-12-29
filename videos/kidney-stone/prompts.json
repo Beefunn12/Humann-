@@ -1,0 +1,26 @@
+{
+ "p01_kidney_section": {
+  "file": "plates/p01_kidney_section.png",
+  "tool": "Hark generate_image (text only, no references)",
+  "realism_gate": "passed (agent view 2026-12-29: photoreal wet cortex/medulla; stone slightly faceted-stylised; user review pending)",
+  "prompt": "Photorealistic high-end 3D medical animation still, wide 16:9 landscape. A human kidney sliced in half lengthwise (coronal section) filling most of the frame, viewed at a slight three-quarter angle: dark wine-red glossy wet renal cortex, striated darker medullary pyramids, pale pink branching calyces opening into the funnel-shaped renal pelvis in the centre. One single rough crystalline kidney stone, golden-amber and brown with sharp sparkling crystal facets, about the size of a pea relative to the kidney, sits clearly separated inside the open renal pelvis cavity in the exact centre of the frame with clean tissue around it. The ureter leaves the pelvis and runs continuously down off the bottom edge of the frame. Micro-detail: moist sheen, fine capillaries, subsurface scattering, translucent membranes, tiny specular highlights. Background: soft out-of-focus pink-maroon studio gradient. Bright soft studio key light from upper left, rim light, shallow depth of field, saturated rich colours, 100mm macro lens look. Not cartoon, not clay, not plastic, not toy. No text, no labels, no arrows, no watermark."
+ },
+ "p02_ureter_cutaway": {
+  "file": "plates/p02_ureter_cutaway.png",
+  "tool": "Hark generate_image",
+  "realism_gate": "passed (agent view 2026-12-29; tube continuous off both edges, cut window not a cut end)",
+  "prompt": "Photorealistic high-end 3D medical animation still, wide 16:9 landscape. A single ureter, a thin muscular pink-red tube, runs in a gentle straight diagonal from beyond the LEFT edge of the frame (slightly above centre) to beyond the RIGHT edge (slightly below centre), continuous and unbroken off both frame edges, it is never cut off inside the frame. The near half of the tube wall is cut away lengthwise like a cutaway diagram, revealing the empty glistening hollow channel inside along the whole length: the cut edge shows layered smooth-muscle wall (pink mucosa inside, deeper red muscle layer, thin pale outer coat), the inner lining has fine longitudinal folds and a wet sheen, a thin film of pale golden urine. The channel is EMPTY: no stone, no objects. Background: soft out-of-focus maroon and dusky pink tissue bokeh. Bright soft studio key light from upper left with a long specular highlight along the wet inner surface, subsurface scattering, translucent wall, saturated rich colours, shallow depth of field, 100mm macro lens look. Not cartoon, not clay, not plastic, not toy. No text, no labels, no watermark."
+ },
+ "p03_stone_macro": {
+  "file": "plates/p03_stone_macro.png",
+  "tool": "Hark generate_image",
+  "realism_gate": "passed (agent view 2026-12-29: strongest plate)",
+  "prompt": "Photorealistic high-end 3D medical animation still, wide 16:9 landscape, extreme macro. Inside a wet pink-red tubular channel (ureter lumen) seen from inside, the glistening folded mucosa wall curves around the edges of the frame and continues off every edge. In the exact centre floats one large rough crystalline kidney stone, golden-amber and brown with sharp sparkling crystal facets, jagged spiky surface, occupying about one third of the frame height, with a clear gap of wet tissue all around it so it is fully separated from the walls. Micro-detail: moist sheen, fine capillaries in the wall, subsurface scattering, tiny specular glints on the crystals. Bright soft studio key light from upper left, rim light behind the stone, shallow depth of field with the far wall softly blurred, saturated rich colours. Not cartoon, not clay, not plastic, not toy. No text, no labels, no watermark."
+ },
+ "s_stone": {
+  "file": "plates/s_stone.png",
+  "tool": "Hark generate_image (transparent_background=true, chroma-keyed)",
+  "realism_gate": "passed (agent view; slight green fringe removed by despill in prep)",
+  "prompt": "Photorealistic macro photograph of one single kidney stone (calcium oxalate), rough crystalline golden-amber and brown with sharp sparkling crystal facets and a jagged spiky surface, slightly elongated oval, wet glossy sheen, soft studio key light from upper left with small specular glints, centred, entire stone fully visible with margin around it, on a solid pure chroma green #00FF00 background. No shadow on the background, no text, no watermark."
+ }
+}

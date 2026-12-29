@@ -1,0 +1,25 @@
+schema: medvid.research/1
+topic: kidney stones (forming, passing through the ureter, shock wave lithotripsy)
+checked: 2026-12-29 (full pages fetched, not search excerpts)
+claims:
+  - id: C1
+    text: "Kidney stones are hard pieces of material that form in the kidneys when levels of certain minerals in urine are high."
+    used_in: v1
+    sources:
+      - {url: "https://www.niddk.nih.gov/health-information/urologic-diseases/kidney-stones/definition-facts", quote: "Kidney stones are hard, pebble-like pieces of material that form in one or both of your kidneys when high levels of certain minerals are in your urine."}
+      - {url: "https://www.niddk.nih.gov/health-information/urologic-diseases/kidney-stones/treatment", quote: "citrate, which stops crystals from turning into stones"}
+  - id: C2
+    text: "The ureter is a thin muscular tube that carries urine from the kidney to the bladder; a stone must pass down it."
+    used_in: v2
+    sources:
+      - {url: "https://www.niddk.nih.gov/health-information/urologic-diseases/urinary-tract-how-it-works", quote: "Ureters. Thin tubes of muscle that connect your kidneys to your bladder and carry urine to the bladder."}
+      - {url: "https://medlineplus.gov/ency/article/007113.htm", quote: "ureter (tube that carries urine from your kidneys to your bladder)"}
+  - id: C3
+    text: "Larger stones may get stuck; shock wave lithotripsy breaks stones into tiny pieces that then pass in the urine."
+    used_in: v3
+    sources:
+      - {url: "https://www.niddk.nih.gov/health-information/urologic-diseases/kidney-stones/treatment", quote: "The doctor can use shock wave lithotripsy to blast the kidney stone into small pieces."}
+      - {url: "https://medlineplus.gov/ency/article/007113.htm", quote: "Lithotripsy is a procedure that uses shock waves to break up stones in the kidney and parts of the ureter ... The waves break the stones into tiny pieces."}
+visual_only_notes:
+  - "Peristaltic squeeze waves in the ureter wall are shown but not narrated (visual only)."
+  - "Crystals converging into one stone is a simplified visual of crystal aggregation (C1 second source)."

@@ -25,7 +25,13 @@ class ShotPlugin:
     def driver(self, key: str, t: float, default: float = 0.0) -> float:
         from ..drivers import value
         d = self.shot.drivers.get(key)
-        return default if d is None else value(d, t)
+        if d is None:
+            return default
+        if d.u0 is not None or d.u1 is not None:  # fractions of the shot (unresolved yaml, e.g. local stills)
+            dur = self.shot.duration_s
+            d = d.model_copy(update={"t0": (d.u0 if d.u0 is not None else d.t0 / dur) * dur,
+                                     "t1": (d.u1 if d.u1 is not None else d.t1 / dur) * dur, "u0": None, "u1": None})
+        return value(d, t)
 
     def frame(self, t: float) -> np.ndarray:  # linear RGB float32, overscanned or output size
         raise NotImplementedError

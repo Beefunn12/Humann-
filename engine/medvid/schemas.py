@@ -11,6 +11,11 @@ class Driver(BaseModel):
     end: float = 1.0    # value after t1
     t0: float = 0.0     # seconds, shot-local
     t1: float = 1.0
+    # Optional timing that the prep step resolves into t0/t1 once the voice-over is measured:
+    u0: float | None = None   # start as a fraction of the shot duration
+    u1: float | None = None   # end as a fraction of the shot duration
+    w0: str | None = None     # start on this spoken word of the shot's sentence (t1 = t0 + span)
+    span: float | None = None # seconds, used with w0
 
 
 class Camera(BaseModel):
@@ -26,6 +31,8 @@ class Overlay(BaseModel):
     target: tuple[float, float] = (0.5, 0.5)   # normalised x,y of what the label points at
     anchor: tuple[float, float] = (0.7, 0.2)   # normalised x,y of the text box
     at: float = 0.3                             # seconds into the shot
+    at_word: str | None = None                  # prep sets `at` to when this word is spoken in the shot
+    target_layer: str | None = None             # layers2d: the leader follows this moving layer
     radius: float = 0.2                         # spotlight radius (fraction of height)
 
 
@@ -33,6 +40,7 @@ class Shot(BaseModel):
     id: str
     type: str
     duration_s: float = Field(..., gt=0, le=30)
+    sentence: str | None = None   # VO sentence id this shot illustrates; prep sets duration_s from the voice
     assets: dict[str, str] = {}
     params: dict[str, Any] = {}
     drivers: dict[str, Driver] = {}
