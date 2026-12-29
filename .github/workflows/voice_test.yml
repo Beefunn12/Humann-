@@ -1,0 +1,111 @@
+name: voice_test
+# OPTIONAL comparison, not part of the render pipeline. VoiceStudio (AGPL-3.0) is pulled as a container at run
+# time only: none of its code is vendored here and it is not in the toolbox image. Only engines whose weights
+# carry a permissive upstream licence (Apache-2.0 / MIT) are used: OmniVoice (CC-BY-NC) and Fish Audio are excluded.
+# Its model downloads may come from Hugging Face on GitHub's machine (user-approved exception for this tool only).
+on:
+  workflow_dispatch:
+    inputs:
+      engines: {description: "VoiceStudio engines to try in order (commercial-OK weights only)", default: "voxcpm2,kittentts"}
+      image: {description: "VoiceStudio image", default: "ghcr.io/debpalash/voicestudio:stable"}
+permissions: {contents: write, packages: read}
+defaults: {run: {shell: bash}}
+env:
+  SENTENCES: |
+    Your heart beats about one hundred thousand times every day.
+    Each nerve signal jumps from one gap in the myelin to the next.
+    When a blood vessel narrows, the heart has to push harder to move the same blood.
+    Insulin lets glucose leave the blood and enter your muscle cells.
+    White blood cells squeeze through the vessel wall to reach an infection.
+jobs:
+  kokoro:
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/beefunn12/humann-toolbox:v1
+      credentials: {username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}"}
+    steps:
+      - name: Kokoro am_michael, one sentence at a time
+        run: |
+          mkdir -p out/kokoro
+          python - <<'PY'
+          import json, os, time, soundfile as sf
+          from kokoro_onnx import Kokoro
+          d = os.environ["MEDVID_KOKORO_DIR"]
+          k = Kokoro(f"{d}/kokoro-v1.0.onnx", f"{d}/voices-v1.0.bin")
+          rows = []
+          for i, s in enumerate([x.strip() for x in os.environ["SENTENCES"].splitlines() if x.strip()]):
+              t = time.time(); y, sr = k.create(s, voice="am_michael", speed=0.95, lang="en-us"); dt = time.time() - t
+              sf.write(f"out/kokoro/kokoro_am_michael_{i + 1}.wav", y, sr)
+              rows.append({"engine": "kokoro-v1.0 am_michael", "i": i + 1, "text": s, "synth_s": round(dt, 2),
+                           "audio_s": round(len(y) / sr, 2), "rtf": round(dt / (len(y) / sr), 3)})
+          json.dump(rows, open("out/kokoro/timing.json", "w"), indent=1); print(json.dumps(rows, indent=1))
+          PY
+      - uses: actions/upload-artifact@v4
+        with: {name: kokoro, path: out/}
+  voicestudio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Pull VoiceStudio (CPU image)
+        run: docker pull "${{ inputs.image }}" && docker image inspect "${{ inputs.image }}" --format '{{.Id}} {{.Size}}'
+      - name: Try engines (2 attempts max), synthesize, time each sentence
+        env: {KEY: "ci-local-only-key"}
+        run: |
+          mkdir -p out/voicestudio
+          echo '[]' > out/voicestudio/attempts.json
+          tries=0; done_ok=0
+          for eng in $(echo "${{ inputs.engines }}" | tr ',' ' '); do
+            tries=$((tries+1)); [ $tries -gt 2 ] && break
+            docker rm -f vs >/dev/null 2>&1 || true
+            docker run -d --name vs -p 127.0.0.1:3900:3900 -e OMNIVOICE_API_KEY=$KEY -e OMNIVOICE_ANALYTICS_DISABLED=1 \
+              -e OMNIVOICE_DEVICE=cpu -e OMNIVOICE_TTS_BACKEND=$eng -e OMNIVOICE_DATA_DIR=/app/omnivoice_data "${{ inputs.image }}"
+            case $eng in
+              voxcpm2) docker exec vs sh -c 'pip install -q "voxcpm>=2.0.3" || uv pip install -q "voxcpm>=2.0.3"' || true ;;
+              kittentts) docker exec vs sh -c 'pip install -q kittentts || uv pip install -q kittentts' || true ;;
+            esac
+            docker restart vs
+            up=0
+            for i in $(seq 1 90); do
+              if curl -sf -H "xi-api-key: $KEY" http://127.0.0.1:3900/elevenlabs/v1/voices -o /dev/null; then up=1; break; fi; sleep 10
+            done
+            curl -s -H "xi-api-key: $KEY" http://127.0.0.1:3900/v1/audio/capabilities > out/voicestudio/capabilities_$eng.json || true
+            [ $up = 1 ] || { echo "engine $eng: server never came up"; docker logs vs 2>&1 | tail -60; continue; }
+            n=0; ok=0
+            while IFS= read -r s; do
+              [ -z "$(echo "$s" | tr -d ' ')" ] && continue
+              n=$((n+1)); f=out/voicestudio/voicestudio_${eng}_$n
+              body=$(python3 -c 'import json,sys;print(json.dumps({"text":sys.argv[1]}))' "$s")
+              t0=$(date +%s.%N)
+              code=$(curl -s -o $f.pcm -w '%{http_code}' -m 1800 -H "xi-api-key: $KEY" -H 'Content-Type: application/json' \
+                     -D $f.headers "http://127.0.0.1:3900/elevenlabs/v1/text-to-speech/default?output_format=pcm_24000" -d "$body")
+              t1=$(date +%s.%N)
+              if [ "$code" = 200 ] && [ -s $f.pcm ]; then
+                ffmpeg -loglevel error -y -f s16le -ar 24000 -ac 1 -i $f.pcm $f.wav && rm $f.pcm; ok=$((ok+1))
+                dur=$(ffprobe -v error -show_entries format=duration -of csv=p=0 $f.wav)
+                python3 -c "import json,sys;r=json.load(open('out/voicestudio/attempts.json'));r.append({'engine':sys.argv[1],'i':int(sys.argv[2]),'text':sys.argv[3],'synth_s':round(float(sys.argv[5])-float(sys.argv[4]),2),'audio_s':float(sys.argv[6])});json.dump(r,open('out/voicestudio/attempts.json','w'),indent=1)" "$eng" $n "$s" $t0 $t1 $dur
+              else
+                echo "engine $eng sentence $n -> HTTP $code: $(head -c 400 $f.pcm)"; rm -f $f.pcm
+              fi
+            done <<< "$SENTENCES"
+            grep -i -m3 "backend\|engine" out/voicestudio/voicestudio_${eng}_1.headers 2>/dev/null || true
+            docker logs vs > out/voicestudio/server_$eng.log 2>&1 || true
+            if [ $ok -ge 5 ]; then done_ok=1; echo "engine=$eng" > out/voicestudio/winner.txt; break; fi
+          done
+          [ $done_ok = 1 ] || echo "VoiceStudio could not synthesize headlessly after $tries tries" | tee out/voicestudio/FAILED.txt
+          cat out/voicestudio/attempts.json
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: voicestudio, path: out/}
+  publish:
+    needs: [kokoro, voicestudio]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {path: art, merge-multiple: true}
+      - env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          cd art && zip -qr ../voice_test.zip . && cd ..
+          tag="voice-test-${{ github.run_id }}"
+          gh release create "$tag" voice_test.zip --repo "${{ github.repository }}" --prerelease --title "$tag" \
+            --notes "Kokoro am_michael vs VoiceStudio (commercial-OK engines only), same 5 sentences, CPU timings in timing.json / attempts.json."

@@ -44,8 +44,18 @@ class Scene3DShot(ShotPlugin):
 
     # ---- passes ----
     def _render(self, scene_dict):
+        import gc
+        import drjit as dr
         import mitsuba as mi
-        return np.array(mi.render(mi.load_dict(scene_dict)), np.float32)
+        sc = mi.load_dict(scene_dict)
+        img = np.array(mi.render(sc), np.float32)
+        del sc
+        gc.collect()
+        try:  # free Dr.Jit's cached allocations so long shards do not grow memory frame after frame
+            dr.flush_malloc_cache()
+        except Exception:
+            pass
+        return img
 
     def _aux(self, t, cam):
         integ = {"type": "aov", "aovs": "dd:depth,nn:sh_normal,al:albedo"}
