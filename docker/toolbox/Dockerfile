@@ -28,7 +28,7 @@ ENV DEBIAN_FRONTEND=noninteractive PIP_NO_CACHE_DIR=1 PYTHONUNBUFFERED=1 \
     PATH=/opt/ffmpeg/bin:/opt/oidn/bin:/opt/gh/bin:$PATH
 RUN apt-get update && apt-get install -y --no-install-recommends \
       git curl ca-certificates xz-utils jq zstd zip unzip libllvm19 libatomic1 libgl1 libegl1 libgomp1 \
-      libfontconfig1 libxrender1 libsndfile1 espeak-ng fonts-dejavu-core \
+      libfontconfig1 libxrender1 libsndfile1 espeak-ng fonts-dejavu-core libglib2.0-0t64 \
     && rm -rf /var/lib/apt/lists/* \
     && ln -sf "$(ls /usr/lib/x86_64-linux-gnu/libLLVM*.so* | head -1)" /usr/lib/libLLVM.so && ls -l /usr/lib/libLLVM.so
 RUN set -eu; cd /tmp \
@@ -48,7 +48,9 @@ RUN set -eu; mkdir -p /opt/models/depth /opt/models/matte /opt/models/inpaint \
  && curl -fsSL -o /opt/models/inpaint/inpainting_lama_2025jan.onnx "$LAMA_URL" && echo "$LAMA_SHA  /opt/models/inpaint/inpainting_lama_2025jan.onnx" | sha256sum -c - \
  && printf 'depth: Depth Anything V2 Small (Apache-2.0) fabio-sim/Depth-Anything-ONNX v2.0.0\nmatte: ISNet general-use, u2netp (Apache-2.0) via danielgatis/rembg v0.0.0\ninpaint: LaMa (Apache-2.0) via opencv/opencv_zoo inpainting_lama\nkokoro: kokoro-onnx model-files-v1.1 (Apache-2.0 weights)\n' > /opt/models/ATTRIBUTION.txt
 COPY docker/toolbox/requirements.txt /opt/toolbox/requirements.txt
-RUN pip install --upgrade pip && pip install -r /opt/toolbox/requirements.txt
+RUN pip install --upgrade pip && pip install -r /opt/toolbox/requirements.txt \
+ && pip uninstall -y opencv-python opencv-contrib-python 2>/dev/null; \
+    pip install --force-reinstall --no-deps "$(grep opencv-python-headless /opt/toolbox/requirements.txt)"
 COPY engine /opt/medvid-src/engine
 RUN pip install "/opt/medvid-src/engine[otio,tts,render3d]" && pip freeze > /opt/toolbox/freeze.txt
 COPY docker/toolbox/selftest.py /opt/toolbox/selftest.py

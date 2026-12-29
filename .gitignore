@@ -11,3 +11,6 @@ secrets*
 # never commit third-party reference media, transcripts or frames
 ref/
 reference/
+# layered-plate prep outputs (rebuilt by medvid prep on GitHub)
+videos/*/prep/
+*.resolved.yaml
