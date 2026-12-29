@@ -34,6 +34,7 @@ jobs:
           medvid lint "$r"
           mkdir -p build
           medvid audio "$r" --out build/mix.wav
+          echo "$r" > build/prep_marker.txt   # keeps artifact paths relative to the repo root
           echo "resolved=$r" >> $GITHUB_OUTPUT
       - uses: actions/upload-artifact@v4
         with:
@@ -43,6 +44,7 @@ jobs:
             ${{ steps.p.outputs.resolved }}
             videos/*/prep/
             build/mix.wav
+            build/prep_marker.txt
   plan:
     needs: prep
     runs-on: ubuntu-latest

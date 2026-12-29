@@ -23,6 +23,7 @@ jobs:
         run: |
           v="${{ inputs.video }}"; r="${v%.yaml}.resolved.yaml"
           medvid prep "$v"
+          mkdir -p build && echo "$r" > build/prep_marker.txt   # keeps artifact paths relative to the repo root
           echo "resolved=$r" >> $GITHUB_OUTPUT
       - uses: actions/upload-artifact@v4
         with:
@@ -31,6 +32,7 @@ jobs:
           path: |
             ${{ steps.r.outputs.resolved }}
             videos/*/prep/
+            build/prep_marker.txt
       - id: m
         run: |
           python3 -c "import json,sys; it=[x for x in sys.argv[1].split(',') if x]; print('matrix='+json.dumps({'include':[{'i':i,'item':x} for i,x in enumerate(it)]}))" "${{ inputs.items }}" >> $GITHUB_OUTPUT
