@@ -22,26 +22,31 @@ shots:
         strength: 1.0
       fog:
         color: [0.012, 0.035, 0.07]
-        density: 0.035
+        density: 0.025
         start: 1.5
         far: 40
       halo: {strength: 0.4, threshold: 0.8}
     lights:
     - pos: [0, 9, 6]
       look: [0, 0, 0]
-      size: [40, 6]
+      size: [70, 6]
       color: [1.0, 0.88, 0.75]
       power: 1.0
     - pos: [0, 6, -8]
       look: [0, 0, 0]
-      size: [40, 4]
+      size: [70, 4]
       color: [0.35, 0.65, 1.0]
       power: 5.0
     - pos: [0, -6, 3]
       look: [0, 0, 0]
-      size: [40, 4]
+      size: [60, 4]
       color: [0.5, 0.3, 0.8]
       power: 0.5
+    - pos: [4, 5, 9]
+      look: [4, 0, 0]
+      size: [70, 0.5]
+      color: [1.0, 0.95, 0.9]
+      power: 14.0
     camera:
       aperture: 0.1
       focus: {mode: signal, signal: impulse, lag_s: 0.3}
@@ -73,17 +78,20 @@ shots:
         fallback_color: [0.86, 0.8, 0.66]
         clearcoat: 1.0
         roughness_wet: 0.18
+        detail: {pattern: lamellae, strength: 0.22, tile_units: 0.45, tile_around: 10}
       core:
         type: wet
-        color: [0.42, 0.16, 0.36]
-        roughness: 0.32
+        color: [0.5, 0.2, 0.42]
+        roughness: 0.3
         clearcoat: 1.0
         sheen: 0.3
+        detail: {pattern: pebble, strength: 0.25, tile_units: 0.35, tile_around: 5}
       myelin_far:
         type: wet
         color: [0.7, 0.62, 0.5]
-        roughness: 0.3
+        roughness: 0.25
         clearcoat: 0.8
+        detail: {pattern: lamellae, strength: 0.2, tile_units: 0.45, tile_around: 10}
       core_far:
         type: wet
         color: [0.35, 0.15, 0.3]
@@ -91,9 +99,9 @@ shots:
         clearcoat: 0.8
       protein:
         type: wet
-        color: [0.45, 0.2, 0.55]
-        roughness: 0.45
-        clearcoat: 0.6
+        color: [0.72, 0.42, 0.85]
+        roughness: 0.4
+        clearcoat: 0.7
       ion_na:
         type: wet
         color: [1.0, 0.62, 0.18]
@@ -134,7 +142,7 @@ shots:
         - [46.0, 0.319, -0.1]
         - [50.0, 0.144, 0.097]
     signals:
-      impulse: {sheath: axon_myelin, mode: saltatory, t0: 0.6, hop_s: 1.3, travel_frac: 0.45, start_s: 13.0, decay_s: 0.45, node_width: 0.18,
+      impulse: {sheath: axon_myelin, mode: saltatory, t0: 0.6, hop_s: 1.3, travel_frac: 0.45, start_s: 13.0, decay_s: 0.45, node_width: 0.13,
         packet_width: 0.35, wake: 0.12}
     objects:
     - kind: sheath
@@ -143,7 +151,7 @@ shots:
       radius: 0.62
       segment: 4.2
       gap: 0.3
-      taper: 0.9
+      taper: 1.3
       phase: 0.0
       material: myelin
       signal: impulse
@@ -162,10 +170,10 @@ shots:
       emission_from: impulse
       emission:
         color: [0.25, 0.65, 1.0]
-        strength: 6.0
+        strength: 5.0
       bulge: 0.12
       noise: {amp: 0.04, freq: 2.5, speed: 0.3, fine_amp: 0.015}
-    - {kind: channels, sheath: axon_myelin, signal: impulse, per_node: 14, core_radius: 0.3, material: protein, size: 0.85, lumpy: 0.35}
+    - {kind: channels, sheath: axon_myelin, signal: impulse, per_node: 14, core_radius: 0.3, material: protein, size: 1.0, lumpy: 0.45}
     - kind: ions
       id: ions
       sheath: axon_myelin
@@ -211,16 +219,16 @@ shots:
     - kind: fibers
       curve: axon
       offsets:
-      - [2.6, -6.5, 1.2, 0.06]
-      - [-2.8, -8.5, 2.7, -0.05]
-      - [4.5, -12, 0.4, 0.1]
-      - [-1.0, -15, 3.3, 0.0]
+      - [2.3, -5.0, 1.2, 0.06]
+      - [-2.6, -7.0, 2.7, -0.05]
+      - [4.2, -10, 0.4, 0.1]
+      - [-1.0, -13, 3.3, 0.0]
       core: {radius: 0.29, material: core_far}
       sheath:
         radius: 0.6
         segment: 4.2
         gap: 0.3
-        taper: 0.9
+        taper: 1.3
         material: myelin_far
         noise: {amp: 0.035, freq: 1.8, speed: 0.2}
     cull_distance: 16.0

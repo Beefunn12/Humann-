@@ -29,6 +29,7 @@ class Scene3D:
         self.P, self.seed = P, seed
         self.curves = {k: Curve(v["points"]) for k, v in P.get("curves", {}).items()}
         self.objects = P.get("objects", [])
+        self.uv_length = max([c.L for c in self.curves.values()] or [10.0])
         self.sheaths = {}
         for o in self.objects:
             if o["kind"] in ("sheath", "fibers"):
@@ -114,18 +115,29 @@ class Scene3D:
                 m = {**m, "color": m.get("fallback_color", m.get("color", [0.8, 0.75, 0.6])),
                      "roughness": m.get("roughness_wet", m.get("roughness", 0.3))}
             if typ == "sss":
-                bsdf = mi.load_dict({"type": "roughdielectric", "distribution": "ggx", "alpha": float(m.get("roughness", 0.12)),
-                                     "int_ior": float(m.get("ior", 1.4)), "ext_ior": float(m.get("ext_ior", 1.0))})
+                bsdf = {"type": "roughdielectric", "distribution": "ggx", "alpha": float(m.get("roughness", 0.12)),
+                        "int_ior": float(m.get("ior", 1.4)), "ext_ior": float(m.get("ext_ior", 1.0))}
                 med = mi.load_dict({"type": "homogeneous", "albedo": _rgb(m.get("albedo", [0.98, 0.95, 0.88])),
                                     "sigma_t": float(m.get("density", 8.0)), "scale": 1.0,
                                     "phase": {"type": "hg", "g": float(m.get("g", 0.2))}})
             elif typ == "glass":
-                bsdf = mi.load_dict({"type": "roughdielectric", "alpha": float(m.get("roughness", 0.05)), "int_ior": float(m.get("ior", 1.33))})
+                bsdf = {"type": "roughdielectric", "alpha": float(m.get("roughness", 0.05)), "int_ior": float(m.get("ior", 1.33))}
             else:
-                bsdf = mi.load_dict({"type": "principled", "base_color": _rgb(m.get("color", [0.6, 0.3, 0.4])),
-                                     "roughness": float(m.get("roughness", 0.35)), "specular": float(m.get("specular", 0.5)),
-                                     "clearcoat": float(m.get("clearcoat", 0.8)), "clearcoat_gloss": float(m.get("clearcoat_gloss", 0.9)),
-                                     "sheen": float(m.get("sheen", 0.0)), "spec_trans": float(m.get("spec_trans", 0.0))})
+                bsdf = {"type": "principled", "base_color": _rgb(m.get("color", [0.6, 0.3, 0.4])),
+                        "roughness": float(m.get("roughness", 0.35)), "specular": float(m.get("specular", 0.5)),
+                        "clearcoat": float(m.get("clearcoat", 0.8)), "clearcoat_gloss": float(m.get("clearcoat_gloss", 0.9)),
+                        "sheen": float(m.get("sheen", 0.0)), "spec_trans": float(m.get("spec_trans", 0.0))}
+            det = m.get("detail")
+            if det:  # procedural tangent-space normal map, tiled in physical units along the curve
+                from .textures import normal_map
+                nm = normal_map(det.get("pattern", "pebble"), float(det.get("strength", 0.2)), 512, int(det.get("seed", 0)))
+                ru = self.uv_length / float(det.get("tile_units", 0.3))
+                rv = float(det.get("tile_around", 12))
+                bsdf = {"type": "normalmap", "bsdf": bsdf,
+                        "normalmap": {"type": "bitmap", "bitmap": mi.Bitmap(nm), "raw": True, "filter_type": "bilinear",
+                                      "to_uv": mi.ScalarTransform3f().scale(mi.ScalarPoint2f(ru, rv))}}
+            if isinstance(bsdf, dict):
+                bsdf = mi.load_dict(bsdf)
             out[name] = (bsdf, med, m)
         return out
 
@@ -149,7 +161,7 @@ class Scene3D:
         return fn
 
     def _sheath_r(self, o, a, b, sig, t, seed_off=0):
-        R = float(o["radius"]); taper = float(o.get("taper", 0.35))
+        R = float(o["radius"]); taper = float(o.get("taper", 0.35)); shape = o.get("end_shape", "spindle")
         nz = o.get("noise", {}); amp, freq, spd = float(nz.get("amp", 0.035)), float(nz.get("freq", 1.8)), float(nz.get("speed", 0.25))
         sp = o.get("spiral", {}); samp, wraps, pitch = float(sp.get("amp", 0.006)), float(sp.get("wraps", 3)), float(sp.get("pitch", 0.09))
         breathe = float(o.get("breathe", 0.012)); seed = self.seed + 23 + seed_off
@@ -158,7 +170,7 @@ class Scene3D:
         def fn(s, th, P):
             x = np.minimum(s - a, b - s)
             q = np.clip(x / taper, 0, 1)
-            prof = np.sqrt(np.clip(q * (2 - q), 0, 1))
+            prof = np.sqrt(np.clip(q * (2 - q), 0, 1)) if shape == "round" else (q * q * (3 - 2 * q)) ** 0.45
             r = R * prof * (1 + amp * fbm(P * freq + np.array([0, 0, t * spd]), seed)
                             + fine * fbm(P * ffreq + np.array([t * spd * 0.5, 0, 0]), seed + 5, 2)
                             + breathe * np.sin(2 * np.pi * 0.25 * t + s * 0.9))
