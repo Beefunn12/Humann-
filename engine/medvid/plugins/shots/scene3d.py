@@ -85,8 +85,13 @@ class Scene3DShot(ShotPlugin):
             self._pfm(a, np.clip(albedo, 0, 1)); self._pfm(n, normal)
             cmd = [exe, "--hdr", c, "--alb", a, "--nrm", n, "-o", o]
         try:
-            subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=300)
-            return self._read_pfm(o)
+            if os.path.exists(o):
+                os.remove(o)
+            r = subprocess.run(cmd + ["-v", "2"], capture_output=True, text=True, timeout=300)
+            out = self._read_pfm(o)
+            print(f"oidn rc={r.returncode} meanabs(in-out)={float(np.abs(out - color).mean()):.5f} "
+                  f"msg={(r.stdout + r.stderr)[-600:]!r}", flush=True)
+            return out
         except Exception as e:
             print("oidn failed:", repr(e)[:200], flush=True)
             return color
