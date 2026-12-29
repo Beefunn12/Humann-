@@ -20,11 +20,11 @@ scene = {
     "lights": [{"pos": [0, 9, 6], "look": [0, 0, 0], "size": [40, 6], "color": [1.0, 0.88, 0.75], "power": 1.6},
                {"pos": [0, 6, -8], "look": [0, 0, 0], "size": [40, 4], "color": [0.35, 0.65, 1.0], "power": 3.0},
                {"pos": [0, -6, 3], "look": [0, 0, 0], "size": [40, 4], "color": [0.5, 0.3, 0.8], "power": 0.4}],
-    "camera": {"aperture": 0.04, "focus": {"mode": "signal", "signal": "impulse", "lag_s": 0.3},
-               "keys": [{"t": 0, "pos": [-12.5, 1.3, 4.4], "look": [-8.4, -0.1, 0.0], "fov": 36},
-                        {"t": 3, "pos": [-5.8, 0.7, 3.9], "look": [-2.0, -0.1, 0.0], "fov": 34},
-                        {"t": 6.5, "pos": [1.9, 0.2, 3.5], "look": [6.0, 0.1, 0.0], "fov": 32},
-                        {"t": 10, "pos": [11.2, 0.9, 4.2], "look": [15.4, 0.0, 0.0], "fov": 35}]},
+    "camera": {"aperture": 0.06, "focus": {"mode": "signal", "signal": "impulse", "lag_s": 0.3},
+               "keys": [{"t": 0, "pos": [-13.0, 1.6, 6.6], "look": [-8.6, -0.2, 0.0], "fov": 40},
+                        {"t": 3, "pos": [-6.3, 1.0, 6.2], "look": [-2.2, -0.1, 0.0], "fov": 38},
+                        {"t": 6.5, "pos": [1.4, 0.5, 5.8], "look": [5.8, 0.1, 0.0], "fov": 36},
+                        {"t": 10, "pos": [10.6, 1.2, 6.4], "look": [15.2, 0.0, 0.0], "fov": 38}]},
     "materials": {
         "myelin": {"type": "sss", "ior": 1.42, "roughness": 0.09, "albedo": [0.996, 0.988, 0.955], "density": 5.0, "g": 0.0,
                    "fallback_color": [0.86, 0.8, 0.66], "clearcoat": 1.0, "roughness_wet": 0.22},
@@ -54,14 +54,14 @@ scene = {
             {"name": "K+", "material": "ion_k", "direction": "out", "per_node": 12, "radius": 0.02, "radial": [0.12, 0.6],
              "spread_s": 0.5, "stagger_s": 0.4, "travel_s": 0.6, "after_s": 0.35, "wander": 0.08, "glow": [0.55, 0.35, 1.0],
              "glow_strength": 4.0, "idle_glow": 0.2}]},
-        {"kind": "motes", "count": 500, "box": [[-16, -2.6, -4.5], [18, 2.8, 3.2]], "radius": [0.006, 0.022], "max_dist": 8.0,
+        {"kind": "motes", "count": 900, "box": [[-17, -3.2, -5.0], [19, 3.4, 5.6]], "radius": [0.006, 0.022], "max_dist": 11.0,
          "drift": 0.35, "flow": [0.06, 0.015, 0.0], "material": "mote"},
         {"kind": "fibers", "curve": "axon",
          "offsets": [[1.9, -3.2, 0.8, 0.08], [-2.1, -4.6, 1.7, -0.06], [3.6, -7.5, 0.3, 0.12], [-0.4, -10, 2.1, 0.0]],
          "core": {"radius": 0.29, "material": "core_far"},
          "sheath": {"radius": 0.6, "segment": 2.4, "gap": 0.34, "taper": 0.4, "material": "myelin_far",
                     "noise": {"amp": 0.035, "freq": 1.8, "speed": 0.2}}}],
-    "cull_distance": 14.0}
+    "cull_distance": 16.0}
 
 video = {"schema": "medvid.video/1", "slug": "proof-axon",
          "title": "Proof shot: saltatory conduction along a myelinated axon (10 s, real 3D)",

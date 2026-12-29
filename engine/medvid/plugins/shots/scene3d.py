@@ -81,7 +81,7 @@ class Scene3DShot(ShotPlugin):
         c, a, n, o = (os.path.join(self.tmp, x + ".pfm") for x in ("c", "a", "n", "o"))
         self._pfm(c, color)
         cmd = [exe, "--hdr", c, "-o", o]
-        if albedo is not None:
+        if albedo is not None and os.environ.get("MEDVID_OIDN_AUX", "1") == "1":
             self._pfm(a, np.clip(albedo, 0, 1)); self._pfm(n, normal)
             cmd = [exe, "--hdr", c, "--alb", a, "--nrm", n, "-o", o]
         try:
@@ -159,8 +159,11 @@ class Scene3DShot(ShotPlugin):
         color = acc / S
         cam = self.sc.camera(t)
         depth, normal, albedo = self._aux(t, cam)
-        if self.denoise:
+        pre = color
+        if self.denoise and os.environ.get("MEDVID_DENOISE", "1") == "1":
             color = self._oidn(color, albedo, normal)
+        hf = lambda x: float(np.std(x - cv2.GaussianBlur(x, (0, 0), 2)))  # noqa: high-frequency noise probe
+        print(f"noise probe: pre={hf(pre):.4f} post={hf(color):.4f} mean={float(pre.mean()):.4f}", flush=True)
         lin = self._haze(np.maximum(color, 0), depth, cam)
         if self.P.get("quality", {}).get("sprites", False):  # optional screen-space ion halos (off: ions are real emitters)
             lin = self._sprites(lin, depth, cam, t)

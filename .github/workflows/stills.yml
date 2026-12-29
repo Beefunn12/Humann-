@@ -31,9 +31,9 @@ jobs:
       - name: Render still ${{ matrix.item }}
         shell: bash
         run: |
-          IFS=@ read -r shot t opt1 opt2 <<< "${{ matrix.item }}"
-          for o in $opt1 $opt2; do
-            case $o in sss0) export MEDVID_SSS=0;; sss1) export MEDVID_SSS=1;; spp*) export MEDVID_SPP=${o#spp};; esac
+          IFS=@ read -r shot t opt1 opt2 opt3 <<< "${{ matrix.item }}"
+          for o in $opt1 $opt2 $opt3; do
+            case $o in sss0) export MEDVID_SSS=0;; sss1) export MEDVID_SSS=1;; aux0) export MEDVID_OIDN_AUX=0;; dn0) export MEDVID_DENOISE=0;; spp*) export MEDVID_SPP=${o#spp};; esac
           done
           mkdir -p out; name=$(printf "%02d" ${{ matrix.i }})_${shot}_t${t}_${opt1:-def}${opt2:+_$opt2}
           s=$(date +%s.%N)
