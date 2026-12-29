@@ -30,6 +30,10 @@ def main(argv=None):
     pr = sub.add_parser("prep")
     pr.add_argument("video"); pr.add_argument("--models", default="build/models")
     pr.add_argument("--no-tts", action="store_true"); pr.add_argument("--assets-only", action="store_true")
+    mo = sub.add_parser("motion", help="camera-compensated optical-flow motion gate")
+    mo.add_argument("file"); mo.add_argument("--video", required=True, help="(resolved) video.yaml for the cuts")
+    mo.add_argument("--thresholds", default=None); mo.add_argument("--out", default=None)
+    mo.add_argument("--calibrate", default=None, help="comma list of shot ids: write thresholds instead of gating")
     a = sub.add_parser("audio")
     a.add_argument("video"); a.add_argument("--out", default="build/mix.wav")
     a.add_argument("--models", default="build/models"); a.add_argument("--no-tts", action="store_true")
@@ -50,6 +54,25 @@ def main(argv=None):
             write(res, args.out)
         print(json.dumps(res))
         return 0
+
+    if args.cmd == "motion":
+        from .schemas import load_video
+        from . import qc_motion as M
+        vv = load_video(args.video)
+        rep = M.measure(args.file, M.shots_from_video(vv))
+        res = {"shots": rep}
+        if args.calibrate:
+            res["thresholds"] = M.calibrate(rep, set(args.calibrate.split(",")))
+            rc = 0
+        else:
+            thr = json.load(open(args.thresholds or os.path.join(os.path.dirname(__file__), "qc_motion.json")))
+            res["fails"] = M.gate(rep, thr)
+            res["pass"] = not res["fails"]
+            rc = 0 if res["pass"] else 1
+        if args.out:
+            json.dump(res, open(args.out, "w"), indent=1)
+        print(json.dumps({k: v for k, v in res.items() if k != "shots"}, indent=1))
+        return rc
 
     from .schemas import load_video
     v = load_video(args.video)
@@ -102,6 +125,12 @@ def main(argv=None):
             import shutil
             shutil.copyfile(os.path.join(base, spec["mix_wav"]), args.out)
             print(json.dumps({"mix_wav": spec["mix_wav"], "copied_to": args.out}))
+            return 0
+        if spec.get("sound") is not None:   # generic v5-style sound design, fully data-driven
+            from .audio.sound import render as sound_render
+            raw = yaml.safe_load(open(args.video))
+            dur = float((raw.get("look") or {}).get("end_s") or dur)
+            print(json.dumps(sound_render(raw, base, args.out, dur)))
             return 0
         vo_wav = None
         if spec.get("vo_wav") and os.path.exists(os.path.join(base, spec["vo_wav"])):

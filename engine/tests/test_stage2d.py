@@ -163,3 +163,59 @@ def test_shard_order_independent(tmp_path):
     p2.look = dict(v.look)
     b = p2.frame_u8(20)
     assert np.array_equal(a[1], b)
+
+
+# ---- animated pinches (generic: clot/stenosis growth, valve closing) ----
+def _pinch_tube(amt):
+    from medvid.stage2d.tube import Tube
+    return Tube({"origin": [0, 100], "axis": [1, 0],
+                 "top": {"base": [[0, -60]]},
+                 "bottom": {"base": [[0, 60]], "pinches": [{"c": 200, "w": 80, "to": 10, "amt": amt, "rest_amt": 0.0}]},
+                 "mask": {"inset": 0, "soft": 1}}, 1.0)
+
+
+def test_animated_pinch_static_equivalence_and_narrowing():
+    import numpy as np
+    from medvid.stage2d.tube import Tube
+    static = Tube({"origin": [0, 100], "axis": [1, 0], "top": {"base": [[0, -60]]},
+                   "bottom": {"base": [[0, 60]], "pinches": [{"c": 200, "w": 80, "to": 10}]}}, 1.0)
+    assert not static.animated
+    t = _pinch_tube("a")
+    assert t.animated
+    s = np.array([200.0])
+    t.bind(lambda x: 0.0)
+    assert abs(float(t.bot(s)[0]) - 60) < 1e-4          # amt 0 = open vein
+    t.bind(lambda x: 1.0)
+    assert abs(float(t.bot(s)[0]) - float(static.bot(s)[0])) < 1e-4   # amt 1 = static pinch
+    t.bind(lambda x: 0.5)
+    assert 10 < float(t.bot(s)[0]) < 60
+    m0 = _pinch_tube("a"); m0.bind(lambda x: 0.0)
+    m1 = _pinch_tube("a"); m1.bind(lambda x: 1.0)
+    a0 = m0.mask(400, 200, 0, 0)[:, 200].sum()
+    a1 = m1.mask(400, 200, 0, 0)[:, 200].sum()
+    assert a1 < a0 - 30                                  # lumen at the pinch got narrower
+
+
+def test_animated_pinch_warp_identity_at_rest_and_moves_wall():
+    import numpy as np
+    t = _pinch_tube("a")
+    img = (np.random.default_rng(0).random((200, 400, 3)) * 255).astype(np.uint8)
+    t.bind(lambda x: 0.0)
+    assert np.abs(t.warp(img, 0, 0).astype(int) - img).max() <= 1    # rest state = plate untouched
+    t.bind(lambda x: 1.0)
+    out = t.warp(img, 0, 0)
+    assert np.abs(out.astype(int) - img)[:, 200].mean() > 5         # wall pulled in at the pinch
+    assert np.abs(out.astype(int) - img)[:, 10].max() <= 1          # far from the pinch nothing moves
+
+
+def test_cells_stay_inside_animated_lumen():
+    import numpy as np
+    from medvid.stage2d.tube import TubeCells
+    t = _pinch_tube("a")
+    sim = TubeCells(t, n=40, seed=2, r=6, smax=400, smin=-20, slen=400)
+    for k in range(200):
+        t.bind(lambda x, k=k: min(1.0, k / 100))
+        sim.step(1.0, 0, 0, 100, False)
+    for c in sim.c:
+        tt, bb = t.edges(np.array([c["s"]]), 0, 0)
+        assert bb[0] - tt[0] > 0

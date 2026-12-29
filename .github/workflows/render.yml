@@ -116,6 +116,10 @@ jobs:
           echo "slug=$slug" >> $GITHUB_OUTPUT
           medvid join build/chunks --out build/$slug.mp4 --audio build/mix.wav --expected-frames ${{ needs.plan.outputs.frames }}
           medvid qc build/$slug.mp4 --out build/$slug.qc.json --plan build/plan.json
+          # HARD motion gate (camera-compensated optical flow), for videos with gates.motion: strict
+          if python -c "import yaml,sys;sys.exit(0 if (yaml.safe_load(open('$r')).get('gates') or {}).get('motion')=='strict' else 1)"; then
+            medvid motion build/$slug.mp4 --video "$r" --out build/$slug.motion.json
+          fi
           cp "$(dirname "$r")/prep/captions.srt" build/$slug.srt 2>/dev/null || true
           python - <<'PY' > build/stats.json
           import json,glob

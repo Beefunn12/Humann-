@@ -1,0 +1,28 @@
+name: motion-calibrate
+# Calibrate the QC motion gate on v5's best shots (the reference the user likes): writes qc_motion.json thresholds.
+on:
+  workflow_dispatch:
+    inputs:
+      release: {description: "release holding the v5 render", default: "render-stent-v5-52563233279"}
+      best: {description: "v5 shot ids used for calibration", default: "s01_hook,s03_side,s08_pov,s11_dye"}
+defaults: {run: {shell: bash}}
+jobs:
+  calibrate:
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/beefunn12/humann-toolbox:v2
+      credentials: {username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}"}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/engine
+      - env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          mkdir -p build && gh release download "${{ inputs.release }}" -p "*.mp4" -D build
+          medvid prep videos/stent-v5/video.yaml --no-tts --assets-only
+          f=$(ls build/*.mp4 | head -1)
+          medvid motion "$f" --video videos/stent-v5/video.resolved.yaml --calibrate "${{ inputs.best }}" --out build/qc_motion_calibration.json
+          python -c "import json;d=json.load(open('build/qc_motion_calibration.json'));json.dump(d['thresholds'],open('build/qc_motion.json','w'),indent=1);print(json.dumps(d['thresholds']));[print(s['id'],s['subj'],s['area'],min([w['subj'] for w in s['windows']] or [0])) for s in d['shots']]"
+      - uses: actions/upload-artifact@v4
+        with: {name: motion-calibration, path: "build/qc_motion*.json", retention-days: 30}

@@ -73,7 +73,11 @@ class Stage:
     def env(self, lt, f=0):
         c = self.clock
         base = {"lt": lt, "T": c["span_s"], "gt": c["start_s"] + lt, "f": f, "F": self.F, "W": self.W, "H": self.H}
-        return eval_vars(self.p.get("vars"), base)
+        e = eval_vars(self.p.get("vars"), base)
+        for tb in self.tubes.values():          # animated pinches follow the shot clock
+            if tb.animated:
+                tb.bind(lambda x, e=e: ev(x, e))
+        return e
 
     def atlas(self, name):
         sp = (self.p.get("atlases") or {})[name]

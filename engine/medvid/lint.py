@@ -43,6 +43,57 @@ def lint(video) -> list[str]:
                 or "heartbeat" in cam
             if not moving:
                 errs.append(f"{s.id}: stage2d shot has no moving subject (needs an element, a driven base or a pulse)")
+        if s.type == "stage2d" and (video.gates or {}).get("motion") == "strict":
+            errs += strict_motion(s)
         if s.duration_s > 5 and not s.drivers and not s.overlays and s.camera.move == "static":
             errs.append(f"{s.id}: >5 s with no event, driver or camera move (rule E2)")
+    return errs
+
+
+# ---------------- strict animation gate (user HARD RULE 2026-12-29 22:40) ----------------
+# A stage2d shot must have >= 2 MOVING layers (labels, counters, spot, edge flash and a camera move do not count)
+# and an event at least every 3 s (element start/visibility changes, label onsets, audio cues, animated pinches).
+_MOVERS = {"cells", "tunnel", "tube_sprite", "tube_line", "drift", "flyby", "jet", "emit_pixels", "tube_fill",
+           "path_stroke", "molecules"}
+_MOVING_BASES = {"plate_reveal", "geodesic_reveal", "radial_open", "band_warp"}
+_EVENT_KEYS = ("t0", "t_start", "visible", "at_word", "start")
+
+
+def _is_expr(x):
+    return isinstance(x, str) and any(k in x for k in ("lt", "gt", "T", "heartbeat"))
+
+
+def _walk(els):
+    for e in els or []:
+        yield e
+        yield from _walk(e.get("children") or e.get("elements"))
+
+
+def strict_motion(s):
+    pr = s.params or {}
+    els = list(_walk(pr.get("elements"))) + list(_walk(pr.get("post")))
+    movers = []
+    for e in els:
+        t = e.get("type")
+        if t == "sprite" and not any(_is_expr(e.get(k)) for k in ("topleft", "center", "x", "y", "s", "scale", "radius")):
+            continue
+        if t in _MOVERS or (t == "sprite"):
+            movers.append(t)
+    b = pr.get("base") or {}
+    if b.get("type") in _MOVING_BASES or (b.get("type") == "tube_warp" and _is_expr(b.get("R"))):
+        movers.append("base:" + b.get("type"))
+    for tb in (pr.get("tubes") or {}).values():
+        for side in ("top", "bottom"):
+            if any(isinstance(p.get(k), str) for p in (tb.get(side) or {}).get("pinches", []) for k in ("to", "c", "w", "amt")):
+                movers.append("pinch")
+    errs = []
+    if len(movers) < 2:
+        errs.append(f"{s.id}: strict motion: only {len(movers)} moving layer(s) {movers}; need >= 2 (camera/labels/tint don't count)")
+    ev = sum(1 for e in els for k in _EVENT_KEYS if k in e) + len(pr.get("cues") or []) + movers.count("pinch")
+    need = max(1, int(s.duration_s // 3))
+    if ev < need:
+        errs.append(f"{s.id}: strict motion: {ev} event(s) in {s.duration_s:.1f} s; need >= {need} (one every 3 s)")
+    for c in pr.get("cues") or []:
+        if str(c.get("kind", "")).startswith("whoosh"):
+            errs.append(f"{s.id}: whoosh cues are banned (no whooshes on cuts)")
     return errs

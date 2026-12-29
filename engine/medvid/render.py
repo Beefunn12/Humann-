@@ -58,7 +58,7 @@ def render_shot(video, shot_id: str, out_path: str, f0: int = 0, f1: int | None 
     depth = plugin.depth()
     look = {**video.look, **shot.grade}
     os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
-    w = ffmpeg_writer(out_path, size, fps)
+    w = ffmpeg_writer(out_path, size, fps, crf=int(getattr(video.target, "crf", 20)))
     t_start = time.time()
     n_frames = f1 - f0
     if getattr(plugin, "srgb_out", False):  # plugin finishes its own frames (camera, grade, labels) in sRGB

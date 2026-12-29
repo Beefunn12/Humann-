@@ -66,6 +66,7 @@ class Target(BaseModel):
     res: tuple[int, int] = (1920, 1080)
     loudness_lufs: float = -16.0
     true_peak_db: float = -1.5
+    crf: int = 20            # final/chunk x264 quality (v5 used 20)
 
 
 class Video(BaseModel):
@@ -76,6 +77,7 @@ class Video(BaseModel):
     target: Target = Target()
     shots: list[Shot]
     look: dict[str, Any] = {}
+    gates: dict[str, Any] = {}   # e.g. {motion: strict}: hard animation rules in lint + QC motion gate
 
     @field_validator("shots")
     @classmethod

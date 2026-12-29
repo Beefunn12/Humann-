@@ -24,6 +24,37 @@ class Profile:
         self.pinches = spec.get("pinches", [])
         self.pinch_f32 = bool(spec.get("pinch_f32", False))
         self.shift = spec.get("shift")          # profile written in plate px, then shifted to the axis
+        # animated pinches: any of to/c/w/amt may be an expression; `rest_amt` = the state the plate shows
+        self.animated = any(isinstance(p.get(k), str) for p in self.pinches for k in ("to", "c", "w", "amt"))
+        self._cur = None
+        self._rest = [self._num(p, None, rest=True) for p in self.pinches] if self.animated else None
+
+    @staticmethod
+    def _num(p, evf, rest=False):
+        def g(k, d):
+            v = p.get(k, d)
+            if rest and k == "amt":
+                v = p.get("rest_amt", 0.0 if isinstance(p.get("amt"), str) else p.get("amt", 1.0))
+            if isinstance(v, str):
+                v = evf(v) if evf else float(p.get("rest_" + k, 0.0))
+            return float(v)
+        return {"to": g("to", 0.0), "c": g("c", 0.0), "w": g("w", 1.0), "amt": g("amt", 1.0)}
+
+    def bind(self, evf):
+        """Evaluate animated pinches for the current frame (no-op for static profiles)."""
+        if self.animated:
+            self._cur = [self._num(p, evf) for p in self.pinches]
+
+    def _apply(self, s, pins):
+        v = self.raw_base(s)
+        ss = np.asarray(s, np.float32) if self.pinch_f32 else s
+        for p in pins:
+            v = v + (p["to"] - v) * bumpf(ss, p["c"], p["w"]) * p.get("amt", 1.0)
+        return v + self.shift if self.shift is not None else v
+
+    def rest(self, s):
+        """Walls as drawn on the plate (animated pinches at rest_amt)."""
+        return self._apply(s, self._rest) if self.animated else self(s)
 
     def base(self, s):
         v = self.raw_base(s)
@@ -48,6 +79,8 @@ class Profile:
         return v
 
     def __call__(self, s):
+        if self.animated:
+            return self._apply(s, self._cur if self._cur is not None else self._rest)
         v = self.raw_base(s)
         ss = np.asarray(s, np.float32) if self.pinch_f32 else s
         for p in self.pinches:
@@ -75,6 +108,11 @@ class Tube:
         self.mask_s = m.get("s_range")
         self.mask_s_soft = float(m.get("s_soft", 10))
         self._grid = None
+        self.animated = self.top.animated or self.bot.animated
+
+    def bind(self, evf):
+        self.top.bind(evf)
+        self.bot.bind(evf)
 
     # ---- geometry ----
     def span(self, s, sc, L):
@@ -104,12 +142,12 @@ class Tube:
     # ---- plate warp + lumen mask ----
     def warp(self, img: np.ndarray, R, sc):
         """Push the walls out to the opened lumen; tissue within `warp_outer` px is compressed, not torn."""
-        if R <= 0:
+        if R <= 0 and not self.animated:
             return img
         CH, CW = img.shape[:2]
         S, N = self.grid(CW, CH)
         ntk, nbk = self.edges(S, R, sc)
-        n0t, n0b = self.top(S), self.bot(S)
+        n0t, n0b = self.top.rest(S), self.bot.rest(S)   # == top/bot for static tubes
         OT = -self.outer
         top = np.where(N < ntk, OT + (N - OT) * (n0t - OT) / np.maximum(ntk - OT, 1e-3), N * n0t / np.minimum(ntk, -1e-3))
         bot = np.where(N > nbk, -OT + (N + OT) * (n0b + OT) / np.minimum(nbk + OT, -1e-3), N * n0b / np.maximum(nbk, 1e-3))

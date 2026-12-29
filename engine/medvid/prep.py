@@ -109,6 +109,26 @@ def resolve(raw: dict, vo: dict | None, cut_lead: float = 0.25, tail_s: float = 
                 d["t1"] = round(d["u1"] * dur, 3); d["u1"] = None
             d["t1"] = min(d["t1"], dur)
             d["t0"] = min(d["t0"], d["t1"])
+    # 2b) stage2d: any element or cue with at_word gets t0/at in shot time (label on the word, cue on the word)
+    def _walk(els):
+        for e in els or []:
+            yield e
+            yield from _walk(e.get("children") or e.get("elements"))
+    for i, s in enumerate(shots):
+        if s.get("type") != "stage2d":
+            continue
+        sid = s.get("sentence") or s.get("params", {}).get("sentence") or (s.get("params", {}).get("vo_index"))
+        sent = sents.get(sid) if sid in sents else (vo["sentences"][i] if vo and seg and i < len(vo["sentences"]) else None)
+        st = float(s.get("start_s") if s.get("start_s") is not None else s.get("_start", 0.0))
+        pr = s.get("params", {})
+        for e in list(_walk(pr.get("elements"))) + list(_walk(pr.get("post"))) + list(pr.get("cues") or []):
+            w = e.pop("at_word", None)
+            if w and sent:
+                key = "at" if "kind" in e else "t0"
+                t = _word_time(sent, w, int(e.pop("nth", 1))) - st + float(e.pop("word_offset", -0.05))
+                e[key] = round(max(0.0, t), 3)
+                if key == "at" and e.get("dur") is not None:
+                    e["until"] = round(e[key] + float(e.pop("dur")), 3)
     # 3) sfx on shot-relative times / words -> absolute
     by_id = {s["id"]: s for s in shots}
     for e in v.get("audio", {}).get("sfx", []):
@@ -153,6 +173,12 @@ def prep(video_path: str, models_dir: str = "build/models", no_tts: bool = False
     audio = raw.get("audio", {})
     vo = None
     report = {"video": video_path}
+    seg = audio.get("segments") or {}
+    if audio.get("vo") and seg.get("from_vo"):
+        for i, snt in enumerate(audio["vo"]):   # v5 gaps: 0.10 s after a comma, 0.24 s after a sentence
+            snt.setdefault("pause_after_s", float(seg.get("gap_comma_s", 0.10)) if snt["text"].rstrip().endswith(",")
+                           else float(seg.get("gap_s", 0.24)))
+        audio["lead_in_s"] = float(seg.get("lead_in_s", 0.45))
     if audio.get("vo") and not no_tts and not assets_only:
         from .audio.tts import synth_timed
         vo = synth_timed(audio["vo"], os.path.join(pd, "vo.wav"), models_dir, audio.get("voice", "am_michael"),
@@ -161,6 +187,10 @@ def prep(video_path: str, models_dir: str = "build/models", no_tts: bool = False
         write_srt(vo, os.path.join(pd, "captions.srt"))
     elif os.path.exists(os.path.join(pd, "vo.json")):
         vo = json.load(open(os.path.join(pd, "vo.json")))
+    if vo and seg.get("from_vo"):
+        seg["durs"] = [round(x["end"] - x["start"], 4) for x in vo["sentences"]]
+        seg["texts"] = [x["text"] for x in vo["sentences"]]
+        raw.setdefault("audio", {})["segments"] = seg
     res = resolve(raw, vo, float(audio.get("cut_lead_s", 0.25)), float(audio.get("tail_s", 1.2)), base)
     out = video_path[:-5] + ".resolved.yaml" if video_path.endswith(".yaml") else video_path + ".resolved.yaml"
     with open(out, "w") as f:
