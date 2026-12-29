@@ -80,8 +80,8 @@ jobs:
                      -D $f.headers "http://127.0.0.1:3900/elevenlabs/v1/text-to-speech/default?output_format=pcm_24000" -d "$body")
               t1=$(date +%s.%N)
               if [ "$code" = 200 ] && [ -s $f.pcm ]; then
-                ffmpeg -loglevel error -y -f s16le -ar 24000 -ac 1 -i $f.pcm $f.wav && rm $f.pcm; ok=$((ok+1))
-                dur=$(ffprobe -v error -show_entries format=duration -of csv=p=0 $f.wav)
+                # the hosted runner has no ffmpeg: wrap the raw 24 kHz s16 PCM with python's wave module
+                dur=$(python3 -c "import wave,sys;d=open(sys.argv[1],'rb').read();w=wave.open(sys.argv[2],'wb');w.setnchannels(1);w.setsampwidth(2);w.setframerate(24000);w.writeframes(d);w.close();print(round(len(d)/48000,3))" $f.pcm $f.wav) && rm $f.pcm; ok=$((ok+1))
                 python3 -c "import json,sys;r=json.load(open('out/voicestudio/attempts.json'));r.append({'engine':sys.argv[1],'i':int(sys.argv[2]),'text':sys.argv[3],'synth_s':round(float(sys.argv[5])-float(sys.argv[4]),2),'audio_s':float(sys.argv[6])});json.dump(r,open('out/voicestudio/attempts.json','w'),indent=1)" "$eng" $n "$s" $t0 $t1 $dur
               else
                 echo "engine $eng sentence $n -> HTTP $code: $(head -c 400 $f.pcm)"; rm -f $f.pcm
