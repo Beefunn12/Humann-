@@ -128,9 +128,19 @@ class Scene3D:
                 m = {**m, "color": m.get("fallback_color", m.get("color", [0.8, 0.75, 0.6])),
                      "roughness": m.get("roughness_wet", m.get("roughness", 0.3))}
             if typ == "sss":
-                bsdf = {"type": "roughdielectric", "distribution": "ggx", "alpha": float(m.get("roughness", 0.12)),
+                alpha = float(m.get("roughness", 0.12))
+                rv = m.get("roughness_var")
+                if rv:  # blotchy wet sheen: roughness map from tileable noise
+                    from .textures import periodic_noise
+                    nz = periodic_noise(256, float(rv.get("freq", 4)), int(rv.get("seed", 3)))
+                    a01 = np.clip(0.5 + 0.35 * nz, 0, 1)
+                    img = (float(rv.get("min", 0.03)) + a01 * (float(rv.get("max", 0.15)) - float(rv.get("min", 0.03))))
+                    alpha = {"type": "bitmap", "bitmap": mi.Bitmap(np.ascontiguousarray(img[..., None].astype(np.float32))),
+                             "raw": True, "to_uv": mi.ScalarTransform3f().scale(mi.ScalarPoint2f(
+                                 self.uv_length / float(rv.get("tile_units", 1.5)), float(rv.get("tile_around", 2))))}
+                bsdf = {"type": "roughdielectric", "distribution": "ggx", "alpha": alpha,
                         "int_ior": float(m.get("ior", 1.4)), "ext_ior": float(m.get("ext_ior", 1.0))}
-                med = mi.load_dict({"type": "homogeneous", "albedo": _rgb(m.get("albedo", [0.98, 0.95, 0.88])),
+                med = mi.load_dict({"type": "homogeneous", "albedo": self._albedo_volume(m),
                                     "sigma_t": float(m.get("density", 8.0)), "scale": 1.0,
                                     "phase": {"type": "hg", "g": float(m.get("g", 0.2))}})
             elif typ == "glass":
@@ -153,6 +163,30 @@ class Scene3D:
                 bsdf = mi.load_dict(bsdf)
             out[name] = (bsdf, med, m)
         return out
+
+    def _albedo_volume(self, m):
+        """Constant albedo, or (albedo_var) a world-space grid with slow organic colour variation inside the
+        scattering medium: richer subsurface colour, the same for every frame and shard."""
+        import mitsuba as mi
+        base = np.asarray(m.get("albedo", [0.98, 0.95, 0.88]), np.float32)
+        av = m.get("albedo_var")
+        if not av or not self.curves:
+            return _rgb(base)
+        alt = np.asarray(av.get("alt", base), np.float32)
+        pts = np.vstack([c.P for c in self.curves.values()])
+        pad = float(av.get("pad", 1.5))
+        lo, hi = pts.min(0) - pad, pts.max(0) + pad
+        res = np.asarray(av.get("res", [384, 24, 24]))  # x, y, z cells
+        gx, gy, gz = (np.linspace(lo[k], hi[k], int(res[k])) for k in range(3))
+        Z, Y, X = np.meshgrid(gz, gy, gx, indexing="ij")
+        P = np.stack([X, Y, Z], -1)
+        f = float(av.get("freq", 0.7))
+        n = 0.5 + 0.5 * np.clip(fbm(P * f, self.seed + 501, 3) * 1.8, -1, 1)
+        grid = base[None, None, None] * (1 - n[..., None]) + alt[None, None, None] * n[..., None]
+        T = mi.ScalarTransform4f
+        return {"type": "gridvolume", "grid": mi.VolumeGrid(np.ascontiguousarray(grid.astype(np.float32))),
+                "filter_type": "trilinear", "wrap_mode": "clamp",
+                "to_world": T().translate(lo.tolist()).scale((hi - lo).tolist())}
 
     # ---------- radius functions ----------
     def _core_r(self, o, sig, layout, t):
@@ -179,15 +213,45 @@ class Scene3D:
         sp = o.get("spiral", {}); samp, wraps, pitch = float(sp.get("amp", 0.006)), float(sp.get("wraps", 3)), float(sp.get("pitch", 0.09))
         breathe = float(o.get("breathe", 0.012)); seed = self.seed + 23 + seed_off
         fine, ffreq = float(nz.get("fine_amp", 0.0)), float(nz.get("fine_freq", 7.0))
+        # optional organic irregularity (all off by default): every segment gets its own size, end shapes, bend, waist
+        irr = o.get("irregular") or {}
+        rng = np.random.default_rng(seed * 7 + 3)
+        R = R * (1 + float(irr.get("radius_jitter", 0.0)) * rng.uniform(-1, 1))
+        tj = float(irr.get("taper_jitter", 0.0))
+        ta, tb = taper * (1 + tj * rng.uniform(-1, 1)), taper * (1 + tj * rng.uniform(-1, 1))
+        bend, bphi = float(irr.get("bend", 0.0)) * rng.uniform(0.4, 1.0), rng.uniform(0, 2 * np.pi)
+        pinch, pn, pph = float(irr.get("pinch", 0.0)), rng.integers(1, 3), rng.uniform(0, 2 * np.pi)
+        flat, fphi = float(irr.get("flatten", 0.0)) * rng.uniform(0.3, 1.0), rng.uniform(0, np.pi)
+        st = o.get("striations") or {}   # wrapped-lamella ridges as real geometry
+        s_amp, s_pitch, s_wr, s_warp, s_sharp = (float(st.get("amp", 0.0)), float(st.get("pitch", 0.12)),
+                                                 float(st.get("wraps", 1)), float(st.get("warp", 0.5)), float(st.get("sharp", 0.6)))
+        pr = o.get("paranode") or {}     # scalloped paranodal loops where the wrap ends at each node
+        p_amp, p_rings, p_w = float(pr.get("amp", 0.0)), float(pr.get("rings", 3)), float(pr.get("width", 0.4))
+        bl = o.get("blebs") or {}        # mid-scale soft lumps (cytoplasmic pockets)
+        b_amp, b_freq = float(bl.get("amp", 0.0)), float(bl.get("freq", 3.0))
 
         def fn(s, th, P):
             x = np.minimum(s - a, b - s)
-            q = np.clip(x / taper, 0, 1)
+            tp = np.where(s - a < b - s, ta, tb)
+            q = np.clip(x / tp, 0, 1)
             prof = np.sqrt(np.clip(q * (2 - q), 0, 1)) if shape == "round" else (q * q * (3 - 2 * q)) ** 0.45
             r = R * prof * (1 + amp * fbm(P * freq + np.array([0, 0, t * spd]), seed)
                             + fine * fbm(P * ffreq + np.array([t * spd * 0.5, 0, 0]), seed + 5, 2)
                             + breathe * np.sin(2 * np.pi * 0.25 * t + s * 0.9))
             r = r + samp * prof * np.sin(wraps * th + 2 * np.pi * s / pitch)
+            if pinch or bend or flat:
+                u = np.clip((s - a) / max(b - a, 1e-6), 0, 1)
+                r = r * (1 + pinch * np.sin(np.pi * pn * u + pph) * np.sin(np.pi * u))
+                r = r + R * prof * (bend * np.cos(th - bphi) * np.sin(np.pi * u) + flat * np.cos(2 * (th - fphi)))
+            if b_amp:
+                r = r + R * b_amp * prof * np.maximum(fbm(P * b_freq + np.array([0, t * 0.12, 0]), seed + 41, 2), 0) ** 1.5 * 2
+            if s_amp:
+                warp = s_warp * fbm(P * 1.3 + np.array([0, 0, t * 0.05]), seed + 9, 2)
+                ridge = np.abs(np.sin(np.pi * (s / s_pitch) + s_wr * th * 0.5 + warp)) ** s_sharp - 0.6
+                r = r + s_amp * q ** 0.5 * ridge
+            if p_amp:
+                e = np.clip(x / p_w, 0, 1)
+                r = r + R * p_amp * (1 - e) * np.sin(np.pi * p_rings * e) ** 2 * (1 + 0.5 * fbm(P * 6, seed + 13, 1))
             if sig is not None:
                 r = r * (1 + 0.025 * np.clip(sig.profile(s, t), 0, 1.5))
             return np.maximum(r, 0.0)
@@ -343,8 +407,9 @@ class Scene3D:
                                                          "filter_type": "bilinear"}}
             add(f"{o['id']}{i}", V, N, UV, F, o["material"], emitter=em, exterior=med)
 
-    def _add_sheath(self, o, curve, layout, t, add, mats, key, campos, near, per_unit=48, sides=96, fiber=False):
+    def _add_sheath(self, o, curve, layout, t, add, mats, key, campos, near, per_unit=None, sides=None, fiber=False):
         import mitsuba as mi
+        per_unit = float(per_unit or o.get("per_unit", 48)); sides = int(sides or o.get("sides", 96))
         sig = None if fiber else (self.signals.get(o.get("signal")) if o.get("signal") else None)
         for i, (a, b) in enumerate(layout["segs"]):
             mid = curve.point(0.5 * (a + b))
