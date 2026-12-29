@@ -189,7 +189,7 @@ class Scene3D:
                  "sensor": {"type": "thinlens", "fov": cam["fov"], "fov_axis": "x", "aperture_radius": cam["aperture"],
                             "focus_distance": cam["focus"],
                             "to_world": T().look_at(origin=cam["pos"].tolist(), target=cam["look"].tolist(), up=[0, 1, 0]),
-                            "film": {"type": "hdrfilm", "width": W, "height": H, "pixel_format": "rgb", "rfilter": {"type": "gaussian"}},
+                            "film": {"type": "hdrfilm", "width": W, "height": H, "pixel_format": "rgb", "rfilter": {"type": "box"}},
                             "sampler": {"type": "independent", "sample_count": int(spp), "seed": int(sampler_seed)}}}
         self._lights(scene, cam)
         n = [0]

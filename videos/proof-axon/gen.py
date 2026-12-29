@@ -1,10 +1,10 @@
 """Writes video.yaml for the scene3d proof shot (axon). Edit numbers here, re-run, commit both."""
 import numpy as np, yaml
 
-xs = np.arange(-22, 27, 4.0)
+xs = np.arange(-22, 51, 4.0)
 pts = [[float(x), float(round(0.35 * np.sin(0.18 * x), 3)), float(round(0.45 * np.sin(0.11 * x + 1), 3))] for x in xs]
-T0, HOP = 0.7, 1.05
-times = [round(T0 + HOP * k, 3) for k in range(9)]
+T0, HOP = 0.6, 1.3
+times = [round(T0 + HOP * k, 3) for k in range(8)]
 sfx = []
 for t in times:  # one wet pulse + soft click per node firing, small bubble as ions rush in
     sfx += [{"kind": "wet_pulse", "t": t, "gain_db": -13}, {"kind": "click", "t": round(t + 0.02, 3), "gain_db": -22},
@@ -17,21 +17,21 @@ scene = {
               "fog": {"color": [0.012, 0.035, 0.07], "density": 0.035, "start": 1.5, "far": 40},
               "halo": {"strength": 0.4, "threshold": 0.8}},
     # all lights sit outside the frustum (checked against the camera path): key above-behind camera, rim above-behind subject
-    "lights": [{"pos": [0, 9, 6], "look": [0, 0, 0], "size": [40, 6], "color": [1.0, 0.88, 0.75], "power": 1.6},
-               {"pos": [0, 6, -8], "look": [0, 0, 0], "size": [40, 4], "color": [0.35, 0.65, 1.0], "power": 3.0},
-               {"pos": [0, -6, 3], "look": [0, 0, 0], "size": [40, 4], "color": [0.5, 0.3, 0.8], "power": 0.4}],
-    "camera": {"aperture": 0.06, "focus": {"mode": "signal", "signal": "impulse", "lag_s": 0.3},
-               "keys": [{"t": 0, "pos": [-13.0, 1.6, 6.6], "look": [-8.6, -0.2, 0.0], "fov": 40},
-                        {"t": 3, "pos": [-6.3, 1.0, 6.2], "look": [-2.2, -0.1, 0.0], "fov": 38},
-                        {"t": 6.5, "pos": [1.4, 0.5, 5.8], "look": [5.8, 0.1, 0.0], "fov": 36},
-                        {"t": 10, "pos": [10.6, 1.2, 6.4], "look": [15.2, 0.0, 0.0], "fov": 38}]},
+    "lights": [{"pos": [0, 9, 6], "look": [0, 0, 0], "size": [40, 6], "color": [1.0, 0.88, 0.75], "power": 1.0},
+               {"pos": [0, 6, -8], "look": [0, 0, 0], "size": [40, 4], "color": [0.35, 0.65, 1.0], "power": 5.0},
+               {"pos": [0, -6, 3], "look": [0, 0, 0], "size": [40, 4], "color": [0.5, 0.3, 0.8], "power": 0.5}],
+    "camera": {"aperture": 0.1, "focus": {"mode": "signal", "signal": "impulse", "lag_s": 0.3},
+               "keys": [{"t": 0, "pos": [-13.5, 1.6, 6.6], "look": [-8.6, -0.2, 0.0], "fov": 40},
+                        {"t": 3, "pos": [-4.8, 1.0, 6.2], "look": [0.0, -0.1, 0.0], "fov": 38},
+                        {"t": 6.5, "pos": [7.0, 0.5, 5.8], "look": [11.8, 0.1, 0.0], "fov": 36},
+                        {"t": 10, "pos": [19.0, 1.2, 6.4], "look": [24.0, 0.0, 0.0], "fov": 38}]},
     "materials": {
-        "myelin": {"type": "sss", "ior": 1.42, "roughness": 0.09, "albedo": [0.996, 0.988, 0.955], "density": 5.0, "g": 0.0,
-                   "fallback_color": [0.86, 0.8, 0.66], "clearcoat": 1.0, "roughness_wet": 0.22},
+        "myelin": {"type": "sss", "ior": 1.42, "roughness": 0.07, "albedo": [0.996, 0.988, 0.955], "density": 5.0, "g": 0.0,
+                   "fallback_color": [0.86, 0.8, 0.66], "clearcoat": 1.0, "roughness_wet": 0.18},
         "core": {"type": "wet", "color": [0.42, 0.16, 0.36], "roughness": 0.32, "clearcoat": 1.0, "sheen": 0.3},
         "myelin_far": {"type": "wet", "color": [0.7, 0.62, 0.5], "roughness": 0.3, "clearcoat": 0.8},
         "core_far": {"type": "wet", "color": [0.35, 0.15, 0.3], "roughness": 0.35, "clearcoat": 0.8},
-        "protein": {"type": "wet", "color": [0.16, 0.05, 0.24], "roughness": 0.4, "clearcoat": 0.7},
+        "protein": {"type": "wet", "color": [0.45, 0.2, 0.55], "roughness": 0.45, "clearcoat": 0.6},
         "ion_na": {"type": "wet", "color": [1.0, 0.62, 0.18], "roughness": 0.15, "clearcoat": 1.0, "specular": 0.8},
         "ion_k": {"type": "wet", "color": [0.55, 0.3, 1.0], "roughness": 0.15, "clearcoat": 1.0, "specular": 0.8},
         "mote": {"type": "wet", "color": [0.55, 0.65, 0.7], "roughness": 0.45, "clearcoat": 0.3}},
@@ -39,12 +39,12 @@ scene = {
     "signals": {"impulse": {"sheath": "axon_myelin", "mode": "saltatory", "t0": T0, "hop_s": HOP, "travel_frac": 0.45,
                             "start_s": 13.0, "decay_s": 0.45, "node_width": 0.18, "packet_width": 0.35, "wake": 0.12}},
     "objects": [
-        {"kind": "sheath", "id": "axon_myelin", "curve": "axon", "radius": 0.62, "segment": 2.4, "gap": 0.34, "taper": 0.4,
-         "phase": 0.0, "material": "myelin", "signal": "impulse", "noise": {"amp": 0.035, "freq": 1.8, "speed": 0.25, "fine_amp": 0.012, "fine_freq": 6.0},
+        {"kind": "sheath", "id": "axon_myelin", "curve": "axon", "radius": 0.62, "segment": 4.2, "gap": 0.3, "taper": 0.9,
+         "phase": 0.0, "material": "myelin", "signal": "impulse", "noise": {"amp": 0.02, "freq": 1.4, "speed": 0.25, "fine_amp": 0.008, "fine_freq": 6.0},
          "spiral": {"amp": 0.0025, "wraps": 3, "pitch": 0.07}, "breathe": 0.012,
-         "glow_through": {"color": [0.45, 0.85, 1.0], "strength": 0.8}},
+         "glow_through": {"color": [0.25, 0.65, 1.0], "strength": 0.5}},
         {"kind": "tube", "id": "axon_core", "curve": "axon", "radius": 0.3, "material": "core", "sheath": "axon_myelin",
-         "emission_from": "impulse", "emission": {"color": [0.45, 0.85, 1.0], "strength": 14.0}, "bulge": 0.12,
+         "emission_from": "impulse", "emission": {"color": [0.25, 0.65, 1.0], "strength": 6.0}, "bulge": 0.12,
          "noise": {"amp": 0.04, "freq": 2.5, "speed": 0.3, "fine_amp": 0.015}},
         {"kind": "channels", "sheath": "axon_myelin", "signal": "impulse", "per_node": 14, "core_radius": 0.3,
          "material": "protein", "size": 0.85, "lumpy": 0.35},
@@ -54,12 +54,12 @@ scene = {
             {"name": "K+", "material": "ion_k", "direction": "out", "per_node": 12, "radius": 0.02, "radial": [0.12, 0.6],
              "spread_s": 0.5, "stagger_s": 0.4, "travel_s": 0.6, "after_s": 0.35, "wander": 0.08, "glow": [0.55, 0.35, 1.0],
              "glow_strength": 4.0, "idle_glow": 0.2}]},
-        {"kind": "motes", "count": 900, "box": [[-17, -3.2, -5.0], [19, 3.4, 5.6]], "radius": [0.006, 0.022], "max_dist": 11.0,
+        {"kind": "motes", "count": 1200, "box": [[-17, -3.4, -5.0], [30, 3.6, 5.6]], "radius": [0.006, 0.022], "max_dist": 11.0,
          "drift": 0.35, "flow": [0.06, 0.015, 0.0], "material": "mote"},
         {"kind": "fibers", "curve": "axon",
-         "offsets": [[1.9, -3.2, 0.8, 0.08], [-2.1, -4.6, 1.7, -0.06], [3.6, -7.5, 0.3, 0.12], [-0.4, -10, 2.1, 0.0]],
+         "offsets": [[2.6, -6.5, 1.2, 0.06], [-2.8, -8.5, 2.7, -0.05], [4.5, -12, 0.4, 0.1], [-1.0, -15, 3.3, 0.0]],
          "core": {"radius": 0.29, "material": "core_far"},
-         "sheath": {"radius": 0.6, "segment": 2.4, "gap": 0.34, "taper": 0.4, "material": "myelin_far",
+         "sheath": {"radius": 0.6, "segment": 4.2, "gap": 0.3, "taper": 0.9, "material": "myelin_far",
                     "noise": {"amp": 0.035, "freq": 1.8, "speed": 0.2}}}],
     "cull_distance": 16.0}
 
