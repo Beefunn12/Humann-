@@ -90,6 +90,9 @@ class WarpField:
             x = (r - R) / max(width, 1e-3)
             env = np.exp(-x * x)
             fade = float(np.clip(R / (0.25 * r0), 0, 1)) if speed > 0 else 1.0
+            # fade in while the ring is still near its start radius (it enters from beyond the frame edge),
+            # so large early rings never drag border pixels into streaks
+            fade *= float(np.clip((r0 - R) / (0.35 * r0), 0, 1)) if speed > 0 else 1.0
             d = amount * width * np.sin(np.pi * x) * env * fade
             self.dx += ddx / r * d
             self.dy += ddy / r * d

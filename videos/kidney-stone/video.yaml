@@ -81,7 +81,7 @@ shots:
           motion: {wobble: 0.0008}
           shatter: {n: 13, crack: crack, apart: apart, spread: 1.0, spin_deg: 120}
       warps:
-        - {type: ripple, follow: stone, starts: [0.05, 0.22, 0.39], frac: true, speed: 0.8, width: 0.10, amount: 0.5, glow: 0.35}
+        - {type: ripple, follow: stone, starts: [0.05, 0.22, 0.39], frac: true, speed: 0.8, width: 0.10, amount: 0.22, glow: 0.4}
       particles:
         - {id: dust, kind: burst, sprite: "layer:stone", count: 70, size: 0.014, center_layer: stone, reach: 0.5,
            k: apart, depth: [0.4, 1.0], focus: 0.85, dof: 5, spin_dps: 200, front: true}

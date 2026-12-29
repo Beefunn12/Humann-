@@ -108,7 +108,7 @@ class Shatter:
             return sprite
         k = (self.crack_mask * min(crack, 1.0))[..., None]
         out = sprite.copy()
-        out[..., :3] *= (1 - 0.8 * k)
+        out[..., :3] *= (1 - 0.6 * k)
         # bright rim along each fracture, slightly offset (light catching the new faces)
         rim = np.roll(np.roll(k, -1, 0), -1, 1) - k
         out[..., :3] += np.clip(rim, 0, 1) * 0.35 * out[..., 3:4]
